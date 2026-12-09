@@ -43,7 +43,7 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
  }else if(isReviewer){
   headline=need?`${numberWord(need)} ${need===1?'report needs':'reports need'} you.`:'Nothing needs you right now.';
   const parts=[verify.length&&`${numberWord(verify.length).toLowerCase()} to verify`,assign.length&&`${numberWord(assign.length).toLowerCase()} to assign`,reopen.length&&`${numberWord(reopen.length).toLowerCase()} asking to be reopened`].filter((p):p is string=>!!p);
-  lead=(parts.length?capital(joined(parts))+'.':'Every report has been checked.')+(busy.length?` ${numberWord(busy.length)} more ${busy.length===1?'is':'are'} with technicians.`:'');
+  lead=(parts.length?capital(joined(parts))+'.':tickets.length?'Every report has been checked.':'No reports have arrived yet.')+(busy.length?` ${numberWord(busy.length)} more ${busy.length===1?'is':'are'} with technicians.`:'');
   primary=need?{label:`Review the ${need===1?'one':numberWord(need).toLowerCase()}`,go:()=>onNavigate(verify.length||reopen.length?'verification':'complaints')}:{label:'Open the complaints',go:()=>onNavigate('complaints')};
  }else{
   headline=open.length?`${numberWord(open.length)} open ${open.length===1?'report':'reports'}.`:'Nothing is open right now.';
@@ -158,11 +158,11 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
   <section className="home-section home-review" aria-labelledby="review-title">
    <div className="home-review-copy">
     <h2 id="review-title" className="home-h2">Ready when the review comes</h2>
-    <p className="home-lead">The three things the weekly facilities review asks about, a click away.</p>
+    <p className="home-lead">Use these records for the weekly facilities review.</p>
     <ul className="home-review-list">
-     <li><button type="button" onClick={()=>onNavigate('reports')}><b>Reports</b><span>How fast each one is checked and fixed.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
-     <li><button type="button" onClick={()=>onNavigate('complaints')}><b>Repairs</b><span>Every fix, who made it and when.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
-     <li><button type="button" onClick={()=>onNavigate(isReviewer?'insights':'reports')}><b>Repeats</b><span>Rooms that keep coming back.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
+     <li><button type="button" onClick={()=>onNavigate('reports')}><b>Report statistics</b><span>See report totals and time to resolution.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
+     <li><button type="button" onClick={()=>onNavigate('repairs')}><b>Repairs</b><span>Completed repairs, who recorded each fix and when.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
+     {isReviewer&&<li><button type="button" onClick={()=>onNavigate('insights:repeats')}><b>Repeats</b><span>Rooms with repeated problems.</span><ArrowRight size={18} aria-hidden="true"/></button></li>}
     </ul>
    </div>
    <div className="home-review-board">
@@ -172,7 +172,7 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
      <p className="home-card-issue">{waiting.title}</p>
      <p className="home-card-place">{waiting.building}, {waiting.room} · {dayWord(waiting.created_at,now)}</p>
      <div className="home-card-foot"><button type="button" className="home-card-go" onClick={()=>onOpen(waiting.id)}>Review it</button></div>
-    </div>:<div className="home-card is-static is-quiet"><p className="home-card-issue">Nothing is waiting.</p><p className="home-card-place">Every report has been checked.</p></div>}
+    </div>:<div className="home-card is-static is-quiet"><p className="home-card-issue">Nothing is waiting.</p><p className="home-card-place">{tickets.length?'No reports are waiting for review.':'No reports have arrived yet.'}</p></div>}
     <div className="home-week">
      <p className="home-week-title">This week</p>
      <p className="home-sub mono">{weekAgo?`${new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(weekAgo)} to ${new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(now)}`:org.name}</p>

@@ -4,7 +4,10 @@ import type {Complaint} from './models';
 type Viewer={userId:string;role:string;memberId:string;siteIds:string[]};
 type ComplaintRow=Complaint;
 const batchSize=100;
-const selection=`SELECT c.*,l.name room,l.floor,b.name building,s.name site,m.name assignee_name
+const selection=`SELECT c.*,l.name room,l.floor,b.name building,s.name site,m.name assignee_name,
+ CASE WHEN c.status IN ('resolved','closed') AND (? IN ('admin','verifier') OR (?='technician' AND c.assignee_id=?))
+ THEN (SELECT e.actor FROM events e WHERE e.org_id=c.org_id AND e.complaint_id=c.id AND e.action='resolve'
+ ORDER BY e.created_at DESC,e.id DESC LIMIT 1) END resolved_by
  FROM complaints c
  JOIN locations l ON l.id=c.location_id AND l.org_id=c.org_id
  JOIN buildings b ON b.id=l.building_id AND b.org_id=c.org_id
@@ -23,7 +26,7 @@ export async function visibleComplaints(orgId:string,viewer:Viewer){
  let cursor:Pick<ComplaintRow,'id'|'created_at'>|undefined;
  for(;;){
   const cursorFilter=cursor?' AND (c.created_at<? OR (c.created_at=? AND c.id<?))':'';
-  const params=[orgId,JSON.stringify(viewer.siteIds),viewer.userId,viewer.role,viewer.role,viewer.memberId,
+  const params=[viewer.role,viewer.role,viewer.memberId,orgId,JSON.stringify(viewer.siteIds),viewer.userId,viewer.role,viewer.role,viewer.memberId,
    ...(cursor?[cursor.created_at,cursor.created_at,cursor.id]:[])];
   const batch=await all<ComplaintRow>(selection+cursorFilter+' ORDER BY c.created_at DESC,c.id DESC LIMIT '+batchSize,...params);
   tickets.push(...batch);

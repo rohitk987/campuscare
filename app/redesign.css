@@ -109,8 +109,14 @@ html[data-cc-scrolled] .app-head-in { max-width: min(1256px, calc(100% - 24px));
 .hero-map-ring { fill: none; stroke: var(--color-ring); stroke-width: 1.2; stroke-dasharray: 2 3; }
 .hero-map-ring-glow { fill: none; stroke: color-mix(in oklab, var(--color-ring) 30%, transparent); stroke-width: 8; }
 .hero-map-divider { stroke: var(--color-rule-2); stroke-dasharray: 4 4; }
-.hero-map-label, .hero-map-note { position: absolute; font-size: 11px; line-height: 1.2; color: var(--color-ink-3); white-space: nowrap; pointer-events: none; }
-.hero-map-label { transform: translateX(-50%); }
+.hero-map-note { position: absolute; font-size: 11px; line-height: 1.2; color: var(--color-ink-3); white-space: nowrap; pointer-events: none; }
+.hero-map-leader { stroke: var(--color-ink-3); stroke-width: 1.5; }
+.hero-map-number circle { fill: var(--color-paper-2); stroke: var(--color-frame); stroke-width: 2; }
+.hero-map-number text { fill: var(--color-ink); font-weight: 650; }
+.map-key { margin: 16px 0 0; font-size: .875rem; }
+.map-key summary { cursor: pointer; width: fit-content; }
+.map-key ol { margin: 8px 0; padding-inline-start: 1.75rem; list-style: decimal; }
+#todo-places { scroll-margin-top: 6rem; }
 .hero-map-loupe { position: absolute; width: 88px; height: 88px; border: 1.5px solid var(--color-frame); border-radius: 50%; background: color-mix(in oklab, var(--color-signal) 8%, transparent);
   transform: translate(-50%, -50%); transition: left .45s var(--ease-out), top .45s var(--ease-out); pointer-events: none; }
 .hero-map-pin { position: absolute; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--color-ink); cursor: pointer; transform: translate(-10px, -50%); }

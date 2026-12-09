@@ -104,10 +104,10 @@ export default function TodoView({data,workspace,org,level,onOpen,onChanged}:Pro
   </section>
 
   <section className="todo-section" id="todo-photos" aria-labelledby="todo-photo-h">
-   <header><div><h2 id="todo-photo-h">Photos to check</h2><p>The same photo was sent with two different reports. It may be a mistake, or an old photo reused.</p></div></header>
-   {!photos.length?<p className="todo-empty">Every photo is unique.</p>:<ul className="todo-list">{photos.map(p=><li key={p.key}>
-    <div className="todo-main"><button type="button" className="todo-title" onClick={()=>onOpen(p.newer.id)}>{p.newer.title}</button><span className="todo-meta">{ticketLink(p.newer)} uses the same photo as {ticketLink(p.older)}</span></div>
-    <div className="todo-side">{reviewable(p.newer)?<Button size="sm" variant="outline" onClick={()=>void act('photo-'+p.key,p.newer,{event:'needs_info',note:'The photo on this report matches another report. Please confirm the problem or send a fresh photo.'},`Asked the reporter of ${p.newer.ticket_no} for a fresh photo.`)} disabled={!!busy}>{busy==='photo-'+p.key?'Sending…':'Ask the reporter'}</Button>:<Button size="sm" variant="ghost" onClick={()=>onOpen(p.newer.id)}>Open</Button>}</div>
+   <header><div><h2 id="todo-photo-h">Photos to check</h2><p>These reports have similar photo fingerprints. Open both photos to compare them.</p></div></header>
+   {!photos.length?<p className="todo-empty">No similar photo fingerprints need review.</p>:<ul className="todo-list">{photos.map(p=><li key={p.key}>
+    <div className="todo-main"><button type="button" className="todo-title" onClick={()=>onOpen(p.newer.id)}>{p.newer.title}</button><span className="todo-meta">{ticketLink(p.newer)} has a similar photo fingerprint to {ticketLink(p.older)}</span></div>
+    <div className="todo-side">{reviewable(p.newer)?<Button size="sm" variant="outline" onClick={()=>void act('photo-'+p.key,p.newer,{event:'needs_info',note:'The photo looks similar to one on another report. Please describe what you saw at this location.'},`Asked the reporter of ${p.newer.ticket_no} to clarify the fault.`)} disabled={!!busy}>{busy==='photo-'+p.key?'Sending…':'Ask the reporter'}</Button>:<Button size="sm" variant="ghost" onClick={()=>onOpen(p.newer.id)}>Open</Button>}</div>
    </li>)}</ul>}
   </section>
 

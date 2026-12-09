@@ -81,3 +81,22 @@ test('workspace response from a newly switched account forces a fresh bootstrap'
 test('switching account during the initial workspace load cannot expose the delayed admin response',async()=>{
  delayWorkspace=true;await flush();assert.equal(delayed.length,1);assert.equal(containsPrivate(),false);visitor=copy(student);listeners.get('focus')();await flush();assert.equal(hooks[0].value.id,student.id);delayed[0]();await flush();assert.equal(containsPrivate(),false);assert.equal(hooks[3].value.member.role,'reporter');
 });
+
+test('refresh restores the active view for this account and role only',async()=>{
+ const saved=new Map();
+ globalThis.window.sessionStorage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value)};
+ globalThis.window.scrollTo=()=>{};
+ await flush();
+ find(tree,node=>node.type?.name==='AppHeader').props.onNavigate('map');
+ await flush();
+ assert.ok(find(tree,node=>node.type?.name==='MapPage'));
+ for(const hook of hooks)hook?.cleanup?.();
+ hooks=[];effects=[];dirty=true;
+ await flush();
+ assert.ok(find(tree,node=>node.type?.name==='MapPage'));
+ visitor=copy(student);listeners.get('focus')();await flush();
+ assert.ok(find(tree,node=>node.type?.name==='StudentHome'));
+ find(tree,node=>node.type?.name==='AppHeader').props.onNavigate('repairs');
+ await flush();
+ assert.ok(find(tree,node=>node.type?.name==='StudentHome'));
+});

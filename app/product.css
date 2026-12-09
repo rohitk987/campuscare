@@ -196,6 +196,12 @@
 .report-steps .current > span { border-color: var(--color-signal); background: var(--color-signal); color: var(--color-signal-ink); }
 .report-steps .done { color: var(--color-ink-2); }
 .report-steps .done > span { border-color: color-mix(in oklab, var(--color-ok) 40%, var(--color-paper)); background: var(--color-ok-soft); color: var(--color-ok); }
+[data-slot="dialog-content"].report-dialog { display: flex; flex-direction: column; max-height: 92dvh; overflow: hidden; }
+.report-dialog-scroll { min-height: 0; overflow-y: auto; display: grid; gap: var(--space-md); padding: 3px; }
+.report-dialog-footer { flex: none; border-top: 1px solid var(--color-rule); padding-top: var(--space-sm); }
+.report-dialog-footer button { width: 100%; }
+.urgent-help { display: grid; gap: .25rem; margin-block: .35rem; }
+.urgent-help a { color: inherit; text-decoration: underline; text-underline-offset: .16em; }
 .report-step { display: grid; gap: var(--space-md); }
 .report-step h2 { font-size: var(--text-xl); }
 .report-step [data-slot=button].wide { width: 100%; }

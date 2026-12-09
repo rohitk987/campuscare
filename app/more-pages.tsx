@@ -1,4 +1,5 @@
 'use client';
+import UrgentHelp from './urgent-help';
 import {useState} from 'react';
 import {Bell,Camera,ChevronLeft,ChevronRight,Hammer,LogOut,SearchCheck,ShieldAlert} from 'lucide-react';
 import HeroMap from './hero-map';
@@ -19,11 +20,11 @@ export function MapPage({ws,onOpen}:{ws:Workspace;onOpen:(id:string)=>void}){
  const open=ws.tickets.filter(isOpen).sort(newestFirst).slice(0,24),index=Math.min(picked,Math.max(0,open.length-1)),card=open[index];
  const when=(at:number)=>{const day=dayWord(at,now);return day==='Today'?clock(at):`${day} ${clock(at)}`;};
  const pins:HeroPin[]=open.map(t=>({id:t.id,buildingId:buildingOf(t,ws),tag:`${clock(t.created_at)} ${thing(t.item,t.category)}`,label:`Show the ${when(t.created_at)} report, ${t.title}, ${t.building}`}));
- const blocks=ws.buildings.map(b=>{const count=ws.tickets.filter(t=>isOpen(t)&&buildingOf(t,ws)===b.id).length;return {id:b.id,name:b.name,count,...weather(count)};}).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
+ const blocks=ws.buildings.map((b,i)=>{const count=ws.tickets.filter(t=>isOpen(t)&&buildingOf(t,ws)===b.id).length;return {id:b.id,number:i+1,name:b.name,count,...weather(count)};}).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
  const step=(by:number)=>setPicked((index+by+open.length)%open.length);
  return <div className="map-page">
   <div className="map-page-map">
-   <HeroMap sites={ws.sites} buildings={ws.buildings} pins={pins} selected={index} onSelect={setPicked} label="Campus map of every open report">
+   <HeroMap showKey={false} sites={ws.sites} buildings={ws.buildings} pins={pins} selected={index} onSelect={setPicked} label="Campus map with numbered buildings and recent open reports">
     {card?<div className="home-card" aria-live="polite">
      <div className="home-card-top"><span className="home-card-kind"><i style={{background:`var(--color-category-${categorySlot(card.category)})`}} aria-hidden="true"/>{card.category}</span><span className="mono">{dayWord(card.created_at,now)}</span></div>
      <p className="home-card-time mono">{clock(card.created_at)}</p>
@@ -35,12 +36,12 @@ export function MapPage({ws,onOpen}:{ws:Workspace;onOpen:(id:string)=>void}){
       <button type="button" className="home-card-go" onClick={()=>onOpen(card.id)}>Open it</button>
       <button type="button" className="home-card-step" aria-label="Next report" onClick={()=>step(1)} disabled={open.length<2}><ChevronRight size={18}/></button>
      </div>
-    </div>:<div className="home-card is-quiet"><p className="home-card-issue">Nothing is open.</p><p className="home-card-place">Every building is clear right now.</p></div>}
+    </div>:<div className="home-card is-quiet"><p className="home-card-issue">No open reports.</p><p className="home-card-place">There are no open issues visible to you on this map.</p></div>}
    </HeroMap>
   </div>
   <aside className="map-page-side" aria-labelledby="sky-title">
    <h2 id="sky-title">Building by building</h2>
-   {blocks.length?<ul>{blocks.map(b=><li key={b.id}><i className={'home-sky is-'+b.tone} aria-hidden="true"/><span><b>{b.name}</b><small>{b.count?`${b.count} open ${b.count===1?'report':'reports'}`:'Nothing open'}</small></span><span className="home-panel-word">{b.word}</span></li>)}</ul>:<Empty title="No buildings yet">An administrator adds buildings under Locations.</Empty>}
+   {blocks.length?<ul>{blocks.map(b=><li key={b.id}><i className={'home-sky is-'+b.tone} aria-hidden="true"/><span><b>{b.number}. {b.name}</b><small>{b.count?`${b.count} open ${b.count===1?'report':'reports'}`:'Nothing open'}</small></span><span className="home-panel-word">{b.word}</span></li>)}</ul>:<Empty title="No buildings yet">An administrator adds buildings under Locations.</Empty>}
    <p className="footnote">Clear means nothing is open, mostly clear one report, cloudy two or three, and stormy four or more. Reporters’ names never appear on the map.</p>
   </aside>
  </div>;
@@ -80,7 +81,7 @@ export function HelpPage({org,onReport}:{org:Organisation;onReport:()=>void}){
    </section>
    <section id="contacts" aria-labelledby="contacts-title" className="help-contacts">
     <h2 id="contacts-title" className="home-h2">Contacts</h2>
-    <div className="home-alarm is-compact"><span className="home-alarm-icon" aria-hidden="true"><ShieldAlert size={22}/></span><div><p className="home-alarm-title">Something dangerous? Call, don’t report.</p><p>{org.emergency_contact||'Fire, smoke, sparks, flooding or someone hurt: call campus security straight away.'}</p></div></div>
+    <div className="home-alarm is-compact"><span className="home-alarm-icon" aria-hidden="true"><ShieldAlert size={22}/></span><div><p className="home-alarm-title">Something dangerous? Call, don’t report.</p><UrgentHelp instructions={org.emergency_contact}/></div></div>
     <BmsitInformation/>
    </section>
   </section>

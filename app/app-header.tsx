@@ -1,4 +1,5 @@
 'use client';
+import UrgentHelp from './urgent-help';
 import {useState} from 'react';
 import {Bell,BookOpen,Building2,Camera,ChartColumn,GraduationCap,House,Lightbulb,ListChecks,LogOut,Map as MapIcon,Menu,Settings,ShieldAlert,ShieldCheck,UserRound,Users,X} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
@@ -43,7 +44,7 @@ export default function AppHeader({current,onNavigate,primary,sections,user,role
      <ul>{section.items.map(item=>{const Icon=ICONS[item.id]??House;return <li key={item.id}><button type="button" aria-current={current===item.id?'page':undefined} onClick={()=>go(item.id)}><Icon size={20} aria-hidden="true"/>{item.label}{item.count?<span className="mono" aria-label={`${item.count} waiting`}>{item.count}</span>:null}</button></li>;})}</ul>
     </div>)}</nav>
     <button type="button" className="app-menu-out" onClick={onSignOut}><LogOut size={18} aria-hidden="true"/>Sign out</button>
-    {emergency&&<div className="app-menu-alarm"><span className="app-menu-alarm-icon" aria-hidden="true"><ShieldAlert size={18}/></span><span><small>Emergency on campus?</small>{emergency}</span></div>}
+    <div className="app-menu-alarm"><span className="app-menu-alarm-icon" aria-hidden="true"><ShieldAlert size={18}/></span><span><small>Emergency on campus?</small><UrgentHelp instructions={emergency}/></span></div>
    </SheetContent>
   </Sheet>
  </>;

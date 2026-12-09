@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useId,useMemo,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import {Tabs,TabsContent,TabsList,TabsTrigger} from '@/components/ui/tabs';
 import {Button} from '@/components/ui/button';
 import {Textarea} from '@/components/ui/textarea';
@@ -98,7 +98,7 @@ function DuplicateLab({data,onOpen}:LabProps){
    <Slider label="Match threshold" value={threshold} min={0.1} max={0.9} step={0.05} onChange={setThreshold} format={pct}/>
    <dl className="lab-facts"><div><dt>Score pairs</dt><dd>{pairs.length}</dd></div><div><dt>Same-room rule pairs</dt><dd>{rule.size}</dd></div><div><dt>Found by both</dt><dd>{agree}</dd></div></dl>
    <p className="footnote">The rule is what most civic systems use: same room and category within 7 days. The score also catches reworded reports from the next room or under another category, and ranks same-room reports about different faults lower.</p>
-   <h3 className="mt-6">Reused photos</h3>
+   <h3 className="mt-6">Similar photos</h3>
    {data.reuse.length?<ul className="reuse-list">{data.reuse.map(p=><li key={p.a+p.b}><button type="button" className="button-link" onClick={()=>onOpen(p.a)}>{ticket(p.a)?.ticketNo}</button> and <button type="button" className="button-link" onClick={()=>onOpen(p.b)}>{ticket(p.b)?.ticketNo}</button><small>{p.distance} of 64 bits differ</small></li>)}</ul>:<p className="body-copy">No two photos are within 6 of 64 bits of each other.</p>}
   </aside>
   <div className="lab-main">
@@ -197,7 +197,7 @@ function HowItWorks({data,workspace,onOpen}:LabProps){
  const [tab,setTab]=useState('map');
  const props={data,workspace,onOpen};
  const open=data.tickets.filter(t=>t.priorityInput.open!==false);
- const summary:[string,string,number,string][]=[['map','Hotspots',data.hotspots.length,'ST-DBSCAN'],['priority','Critical or high',open.filter(t=>['Critical','High'].includes(t.priority.band)).length,'Priority score'],['duplicates','Likely duplicates',data.duplicates.length,'Duplicate score'],['duplicates','Reused photos',data.reuse.length,'dHash'],['assignment','Ready to assign',data.jobs.length,'Hungarian'],['reporters','Reporters rated',data.reporters.length,'Beta reputation']];
+ const summary:[string,string,number,string][]=[['map','Hotspots',data.hotspots.length,'ST-DBSCAN'],['priority','Critical or high',open.filter(t=>['Critical','High'].includes(t.priority.band)).length,'Priority score'],['duplicates','Likely duplicates',data.duplicates.length,'Duplicate score'],['duplicates','Similar photos',data.reuse.length,'dHash'],['assignment','Ready to assign',data.jobs.length,'Hungarian'],['reporters','Reporters rated',data.reporters.length,'Beta reputation']];
  return <div className="insights">
   <p className="footnote">The algorithms behind the To do list, with their settings. Changes here are for exploring and are not saved. docs/ALGORITHMS.md explains each one.</p>
   <div className="insight-summary">{summary.map(([target,label,value,method])=><button type="button" key={label} className={tab===target?'is-current':''} onClick={()=>setTab(target)}><b className="num">{value}</b><span>{label}</span><small>{method}</small></button>)}</div>
@@ -214,11 +214,19 @@ function HowItWorks({data,workspace,onOpen}:LabProps){
  </div>;
 }
 
-type PanelProps={org:Organisation;workspace:Workspace;onOpen:(id:string)=>void;onChanged:()=>void|Promise<void>};
-export default function InsightsPanel({org,workspace,onOpen,onChanged}:PanelProps){
+type PanelProps={openRepeats?:boolean;org:Organisation;workspace:Workspace;onOpen:(id:string)=>void;onChanged:()=>void|Promise<void>};
+export default function InsightsPanel({openRepeats,org,workspace,onOpen,onChanged}:PanelProps){
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[view,setView]=useState<'todo'|'how'>('todo');
  const [level,setLevel]=useState<Level>(()=>readLevel(org.id));
  useEffect(()=>{let live=true;read<Data>('op=insights&org='+encodeURIComponent(org.id)).then(d=>{if(live){setData(d);setError('');}}).catch(e=>{if(live)setError((e as Error).message);});return()=>{live=false;};},[org.id,workspace.tickets]);
+ const repeatsOpened=useRef(false);
+ useEffect(()=>{
+  if(!openRepeats){repeatsOpened.current=false;return;}
+  if(data&&!repeatsOpened.current){
+   repeatsOpened.current=true;
+   document.getElementById('todo-places')?.scrollIntoView({block:'start'});
+  }
+ },[data,openRepeats]);
  if(error)return <div role="alert" className="error-box">{error}</div>;
  if(!data)return <div className="insights-loading" role="status"><Busy/>Checking your complaints…</div>;
  const choose=(l:Level)=>{setLevel(l);saveLevel(org.id,l);};

@@ -219,10 +219,10 @@ test('weekly trend counts reports and resolutions per week',()=>{
 test('plain-language readings name the reasons a match or a priority was given',async()=>{
  const {matchLabel,matchReasons,priorityReason,reporterLine,listText}=await import('../app/plain.ts');
  assert.equal(matchLabel(0.7),'Very likely the same');assert.equal(matchLabel(0.5),'Likely the same');assert.equal(matchLabel(0.36),'Possibly the same');
- assert.deepEqual(matchReasons({text:0.5,space:1,time:0.95,photo:0.9,category:0.75}),['same room','reported within a day','similar wording','same photo','filed under different categories']);
+ assert.deepEqual(matchReasons({text:0.5,space:1,time:0.95,photo:0.9,category:0.75}),['same room','reported within a day','similar wording','similar photo','filed under different categories']);
  assert.deepEqual(matchReasons({text:0,space:0.4,time:0.6,photo:0,category:1}),['same building','within a week']);
  const r=priorityScore({category:'Electrical',text:'switch board sparking with smoke',ageHours:1,reviewHours:24});
- assert.equal(priorityReason(r.factors),'Possible safety risk: spark, smoke. Electrical faults are urgent by default');
+ assert.equal(priorityReason(r.factors),`Possible safety risk: spark, smoke. Electrical contributes ${r.factors.find(f=>f.key==='severity').contribution.toFixed(1)} points for category severity`);
  assert.equal(priorityReason(priorityScore({category:'Furniture',text:'chair wobbles',ageHours:60,reviewHours:24}).factors),'Waiting 60 h of a 24 h target');
  assert.equal(reporterLine(betaReputation(3,1)),'3 of 4 reviewed reports confirmed');
  assert.equal(listText(['a','b','c']),'a, b and c');

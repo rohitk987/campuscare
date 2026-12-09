@@ -79,6 +79,7 @@ export interface Complaint {
   created_at: number;
   updated_at: number;
   resolved_at: number | null;
+  resolved_by?: string | null;
   version: number;
   building: string;
   floor: string;

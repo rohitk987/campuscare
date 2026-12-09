@@ -17,7 +17,6 @@ export function photoFingerprint(source:CanvasImageSource):string|null{
  */
 export async function fileFingerprint(file:Blob):Promise<string|null>{
  try{
-  if(typeof createImageBitmap==='function'){const bitmap=await createImageBitmap(file);try{return photoFingerprint(bitmap);}finally{bitmap.close();}}
   const url=URL.createObjectURL(file);
   try{const img=new Image();img.src=url;await img.decode();return photoFingerprint(img);}finally{URL.revokeObjectURL(url);}
  }catch{return null;}

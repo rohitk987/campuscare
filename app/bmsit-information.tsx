@@ -1,3 +1,5 @@
+import {OfficePhone} from './urgent-help';
+
 /** Public institution information, checked against BMSIT's published pages on 5 October 2026. */
 export default function BmsitInformation(){
  return <aside className="bmsit-information" aria-label="BMSIT campus information and contacts">
@@ -5,7 +7,7 @@ export default function BmsitInformation(){
   <h2>BMS Institute of Technology &amp; Management</h2>
   <p>Doddaballapur Main Road, Avalahalli, Yelahanka, Bengaluru 560119.</p>
   <dl className="bmsit-contacts">
-   <div><dt>College office</dt><dd><a href="tel:+918026146829">080-26146829</a></dd></div>
+   <div><dt>College office</dt><dd><OfficePhone/></dd></div>
    <div><dt>Hostel enquiries</dt><dd><a href="tel:+919741590336">9741590336</a><a href="mailto:hostel@bmsit.in">hostel@bmsit.in</a></dd></div>
    <div><dt>IT services</dt><dd><a href="mailto:itcell@bmsit.in">itcell@bmsit.in</a></dd></div>
    <div><dt>Women helpline, 24 hours</dt><dd><a href="tel:+918026146852">080-26146852</a></dd></div>
