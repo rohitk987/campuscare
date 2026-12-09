@@ -358,3 +358,37 @@ html[data-cc-fx] [data-cc-par] { translate: 0 calc(var(--cc-sy, 0) * .28px); }
   html[data-cc-fx] [data-rv] { opacity: 1 !important; translate: none !important; transition: none !important; }
   html[data-cc-fx] [data-cc-par] { translate: none; }
 }
+
+/* ---------- Room QR codes: the scanned room in the report form, and Locations → Print QR codes ---------- */
+.report-place { display: grid; justify-items: start; gap: 2px; padding: 12px 14px; border: 1.5px solid var(--color-frame); border-radius: 12px; background: var(--color-paper-2); }
+.report-place-label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-ink-3); }
+.report-place b { font-size: 18px; font-weight: 600; line-height: 1.25; }
+.report-place > span:not(.report-place-label) { color: var(--color-ink-2); }
+.qr-pick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.qr-pick legend { margin-bottom: 8px; font-weight: 600; }
+.qr-pick label { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid var(--color-rule-2); border-radius: 999px; cursor: pointer; }
+.qr-pick input { accent-color: var(--color-signal); }
+.qr-pick small { color: var(--color-ink-3); }
+.qr-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+/* A label is printed paper: black on white in either theme, with the light logo. */
+.qr-label { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 16px 14px; border: 1.5px dashed #9a9a9a; border-radius: 12px; background: #fff; color: #111; text-align: center; }
+:root .qr-label .brand, :root[data-theme="dark"] .qr-label .brand { --logo-tile: #e6ecff; --logo-roof: #7c95f9; --logo-blue: #1550f0; --logo-ink: #121a2b; --logo-care: #1550f0; --logo-tagline: #4a5363; }
+.qr-label .qr-code { display: block; width: 100%; max-width: 170px; height: auto; }
+.qr-label figcaption { display: grid; gap: 2px; }
+.qr-label-room { font-family: "Red Hat Display", var(--font-display); font-size: 22px; font-weight: 900; line-height: 1.1; }
+.qr-label-place { font-size: 13px; color: #444; }
+.qr-label-ask { margin-top: 6px; font-size: 14px; font-weight: 600; }
+.qr-label-link { font-size: 11px; color: #555; }
+.qr-print { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  html.qr-printing, html.qr-printing body { background: #fff !important; }
+  html.qr-printing body > :not(.qr-print) { display: none !important; }
+  html.qr-printing .qr-print { display: grid !important; grid-template-columns: repeat(2, 1fr); }
+  html.qr-printing .qr-label { box-sizing: border-box; height: 92mm; justify-content: center; gap: 4mm; border-radius: 0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html.qr-printing .qr-label .qr-code { width: 50mm; max-width: none; }
+  html.qr-printing .qr-label-room { font-size: 22pt; }
+  html.qr-printing .qr-label-place { font-size: 11pt; }
+  html.qr-printing .qr-label-ask { font-size: 12pt; }
+  html.qr-printing .qr-label-link { font-size: 9pt; }
+}
