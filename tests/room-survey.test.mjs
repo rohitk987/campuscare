@@ -60,7 +60,11 @@ test('the four campus buildings are fixed, each with its own floors',()=>{
  assert.deepEqual(options('Floor'),floorsUpTo(5));
  const byKey=Object.fromEntries(campus.CAMPUS_BUILDINGS.map(building=>[building.key,building.floors]));
  assert.deepEqual(byKey.lab,floorsUpTo(5));assert.deepEqual(byKey.academic,floorsUpTo(4));
- assert.equal(byKey.hostel.length,24);assert.deepEqual([byKey.hostel[0],byKey.hostel[9],byKey.hostel.at(-1)],['A Block, ground floor','B Block, 1st floor','C Block, 7th floor']);
+ assert.deepEqual(byKey.hostel,[
+  'A Block, ground floor','A Block, 1st floor','A Block, 2nd floor','A Block, 3rd floor',
+  'B Block, ground floor','B Block, 1st floor','B Block, 2nd floor','B Block, 3rd floor','B Block, 4th floor',
+  'C Block, ground floor','C Block, 1st floor','C Block, 2nd floor','C Block, 3rd floor','C Block, 4th floor','C Block, 5th floor',
+ ]);
 });
 
 test('saved buildings are matched to the campus buildings by name, whatever the spelling',()=>{

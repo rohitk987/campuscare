@@ -19,9 +19,9 @@ Admins survey the campus with **Locations → Add rooms**, at the top of the pag
 | BSN Block | Ground to 5th |
 | Lab Block (CV Raman Block) | Ground to 5th |
 | Academic Block | Ground to 4th |
-| Boys’ Hostel (A, B, C blocks) | A, B and C Block, each ground to 7th |
+| Boys’ Hostel (A, B, C blocks) | A Block ground to 3rd, B Block ground to 4th, C Block ground to 5th |
 
-BSN Block's 5th floor is confirmed by the college's newsletters (Seminar Hall 510). The other floor counts are estimates from the buildings' heights: confirm them on campus and change `lib/campus.ts` if they're wrong.
+BSN Block's 5th floor is confirmed by the college's newsletters (Seminar Hall 510), and the hostel's floors by the pilot's main admin. The Lab Block and Academic Block counts are estimates from the buildings' heights: confirm them on campus and change `lib/campus.ts` if they're wrong.
 
 1. Choose the **Building** and the **Floor**.
 2. Type the **Room number or name**, for example `301` or `Charles Babbage Lab`, and choose **Add room**. Turn on **Private area** first for washrooms, hostel rooms and the like; it switches off again after each room.
