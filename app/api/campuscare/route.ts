@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {all,one,stmt,db,bucket,uid,identity,membership,initialisePilot,admin,siteAccess,ticketAccess,mutateRequest,safeError,HttpError,insert} from '@/lib/server';
+import {all,one,stmt,db,bucket,uid,identity,membership,initialisePilot,admin,adminHierarchy,isMainAdmin,siteAccess,ticketAccess,mutateRequest,safeError,HttpError,insert} from '@/lib/server';
 import {categories,checkPosition,buildingCandidates,withinScope,transition} from '@/lib/domain';
 import {PILOT_ORG_ID,PILOT_ORG_NAME,PILOT_DOMAINS,PILOT_ACCESS_MESSAGE,isPilotEmail,normaliseEmail} from '@/lib/pilot';
 import {visibleComplaints} from '@/lib/complaints';
@@ -43,10 +43,10 @@ export async function GET(request:Request){try{
   // Scores use the full record; only the score, its band and photo availability leave the server here.
   const analysis=await analyseWorkspace(orgId,org,rows,buildings,[]);
   const tickets=rows.map(t=>{const r=redact(t,user,member),a=analysis.tickets[t.id];return {...r,priority_score:a.priority.score,priority_band:a.priority.band,has_photo:!!r.can_view_evidence&&a.hasPhoto};});
-  const members=member.role==='admin'?await all<Member>('SELECT id,org_id,name,email,role,site_scope,active,user_id,direct_sign_in FROM members WHERE org_id=? ORDER BY name',orgId):[];
+  const members=member.role==='admin'?(await all<Member>('SELECT id,org_id,name,email,role,site_scope,active,user_id,direct_sign_in FROM members WHERE org_id=? ORDER BY name',orgId)).map(m=>({...m,main:isMainAdmin(m)})):[];
   const notifications=await all<Notification>('SELECT * FROM notifications WHERE org_id=? AND user_id=? ORDER BY created_at DESC LIMIT 30',orgId,user.userId);
   const following=(await all<{complaint_id:string}>('SELECT complaint_id FROM followers WHERE org_id=? AND user_id=?',orgId,user.userId)).map(f=>f.complaint_id);
-  return json({sites,buildings,locations,tickets,members,member,notifications,following,categories,accessIdentity:{id:user.userId,email:normaliseEmail(user.email)}});
+  return json({sites,buildings,locations,tickets,members,member:{...member,main:isMainAdmin(member)},notifications,following,categories,accessIdentity:{id:user.userId,email:normaliseEmail(user.email)}});
  }
  if(op==='detail'){
   const {t,full,own}=await ticketAccess(orgId,url.searchParams.get('id')||'');const events=full?await all<DetailEvent>('SELECT * FROM events WHERE org_id=? AND complaint_id=? ORDER BY created_at',orgId,t.id):[];
@@ -103,16 +103,16 @@ export async function POST(request:Request){try{
   if(d.id){const b=await one<{id:string}>('SELECT id FROM buildings WHERE id=? AND org_id=? AND site_id=?',d.id,orgId,d.siteId);if(!b)throw new HttpError(404,'Building not found.');await stmt('UPDATE buildings SET name=?,latitude=?,longitude=?,radius=? WHERE id=? AND org_id=?',d.name,d.latitude,d.longitude,d.radius,d.id,orgId).run();}else await insert('buildings',{id:uid(),org_id:orgId,site_id:d.siteId,name:d.name,latitude:d.latitude,longitude:d.longitude,radius:d.radius}).run();return json({ok:true});
  }
  if(action==='add_location'){
-  admin(member);const d=parse(z.object({buildingId:id,floor:text,name:text,private:z.boolean()}),data);const b=await one<{id:string}>('SELECT id FROM buildings WHERE org_id=? AND id=?',orgId,d.buildingId);if(!b)throw new HttpError(400,'Invalid building.');await insert('locations',{id:uid(),org_id:orgId,building_id:d.buildingId,floor:d.floor,name:d.name,private:d.private?1:0}).run();return json({ok:true});
+  admin(member);const d=parse(z.object({buildingId:id,floor:text,name:text,private:z.boolean()}),data);const b=await one<{id:string}>('SELECT id FROM buildings WHERE org_id=? AND id=?',orgId,d.buildingId);if(!b)throw new HttpError(400,'Invalid building.');const locationId=uid();await insert('locations',{id:locationId,org_id:orgId,building_id:d.buildingId,floor:d.floor,name:d.name,private:d.private?1:0}).run();return json({ok:true,id:locationId});
  }
  if(action==='invite_member'){
-  admin(member);const d=parse(z.object({name:text,email:z.string().email().max(200),role:z.enum(['admin','verifier','technician','reporter']),site_scope:text,direct_sign_in:z.boolean().optional()}),data);if(d.site_scope!=='*')for(const siteId of d.site_scope.split(','))await siteFor(orgId,siteId,member);
+  admin(member);const d=parse(z.object({name:text,email:z.string().email().max(200),role:z.enum(['admin','verifier','technician','reporter']),site_scope:text,direct_sign_in:z.boolean().optional()}),data);adminHierarchy(member,null,d.role);if(d.site_scope!=='*')for(const siteId of d.site_scope.split(','))await siteFor(orgId,siteId,member);
   if(!isPilotEmail(d.email))throw new HttpError(400,PILOT_ACCESS_MESSAGE);
   // direct_sign_in lets a reporter who is not on the student list sign in; it means nothing for staff roles.
   if(await one('SELECT id FROM members WHERE org_id=? AND email=?',orgId,d.email.toLowerCase()))throw new HttpError(409,'This email is already in the workspace.');await insert('members',{id:uid(),org_id:orgId,email:d.email.toLowerCase(),name:d.name,role:d.role,site_scope:d.site_scope,direct_sign_in:d.role==='reporter'&&d.direct_sign_in?1:0}).run();return json({ok:true});
  }
  if(action==='deactivate_member'){
-  admin(member);const memberId=parse(id,data.memberId),m=await one<Member>('SELECT * FROM members WHERE org_id=? AND id=?',orgId,memberId);if(!m||m.id===member.id)throw new HttpError(400,'You cannot deactivate your own membership.');await stmt('UPDATE members SET active=0 WHERE id=? AND org_id=?',m.id,orgId).run();return json({ok:true});
+  admin(member);const memberId=parse(id,data.memberId),m=await one<Member>('SELECT * FROM members WHERE org_id=? AND id=?',orgId,memberId);if(!m||m.id===member.id)throw new HttpError(400,'You cannot deactivate your own membership.');adminHierarchy(member,m);await stmt('UPDATE members SET active=0 WHERE id=? AND org_id=?',m.id,orgId).run();return json({ok:true});
  }
  if(action==='update_member'){
   // Administrators can change another member's role and site access, or switch a deactivated member back on.
@@ -120,6 +120,8 @@ export async function POST(request:Request){try{
   admin(member);const d=parse(z.object({memberId:id,role:z.enum(['admin','verifier','technician','reporter']),site_scope:text,active:z.boolean(),direct_sign_in:z.boolean().optional()}),data);
   const m=await one<Member>('SELECT * FROM members WHERE org_id=? AND id=?',orgId,d.memberId);if(!m)throw new HttpError(404,'Member not found.');
   if(m.id===member.id)throw new HttpError(400,'You cannot change your own role or access. Ask another administrator.');
+  // Administrators are appointed, changed and removed only by the main administrator, whose own access never changes.
+  adminHierarchy(member,m,d.role);
   if(d.site_scope!=='*')for(const siteId of d.site_scope.split(','))await siteFor(orgId,siteId,member);
   // Leaving direct_sign_in out (as the mobile app does) keeps the current choice. Moving to a staff role clears it,
   // so a later move back to reporter has to be decided again.

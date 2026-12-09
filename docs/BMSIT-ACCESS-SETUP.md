@@ -22,12 +22,21 @@ The Resend adapter remains available: select `OTP_MAIL_PROVIDER=resend` (also th
 
 Deploy the current saved version after changing hosted environment values. Until sender configuration is present, the verification screen explains that delivery is unavailable and keeps access locked. There is no universal test OTP, development bypass or code returned by the API.
 
+## Administrators
+
+- **Main admin:** the member whose email is `BMSIT_ADMIN_EMAIL`, shown as **Main admin** in **People**. Only the main admin appoints, changes or removes other admins.
+- **Other admins**, such as one per department, manage verifiers, maintenance workers and reporters, the student list, and locations, including **Locations → Add rooms** and QR labels (see [Room QR codes](QR-CODES.md)). They can't make anyone an admin or change an admin.
+- **Nobody changes the main admin's access.** Other admins can't change or deactivate the main admin in **People**, can't add, edit or import the main admin's student record, and can't switch off or end the batch that record belongs to. The main admin can't change their own membership either.
+- **Handing over:** as the main admin, first make the next person an admin, then set `BMSIT_ADMIN_EMAIL` to their email and redeploy. The previous main admin becomes an ordinary admin.
+
+These rules are checked on the server for every request; the app only hides what a person can't do.
+
 ## Approve current students
 
 1. The designated administrator enters the confirmed BMSIT address directly on CampusCare and verifies the emailed code. A ChatGPT account is not required. Initial setup access is reserved for that address; the first visitor does not become administrator.
 2. Open **Student access** and add the institution-confirmed batches. Set admission year, access start date, access end date and whether the batch is enabled. Date inputs use Indian Standard Time; access ends after the selected end date.
 3. Import the official college list with **Import a file** (see [Import the student list from a file](#import-the-student-list-from-a-file)), or add students one at a time with **Add student**: name, exact official email, USN, batch and enrollment status. Emails and USNs are unique within BMSIT. Search checks the full server roster by name, email or USN; use Previous/Next page for the 100-record pages. Unlisted accounts cannot request an OTP for CampusCare access.
-4. Add the setup administrator's own student record if that administrator is a student. Once a student record exists, its eligibility takes precedence over an administrative role. Arrange an approved continuing administrator before that student's access ends.
+4. Add the setup administrator's own student record if that administrator is a student. Once a student record exists, its eligibility takes precedence over an administrative role. Arrange an approved continuing administrator before that student's access ends. Only the main admin can change that record or end its batch (see [Administrators](#administrators)).
 5. Use **People** to approve maintenance staff and verifiers with official college emails and appropriate site scopes. Explicitly approved staff need OTP but are not required to have a student batch. A staff member who also has an inactive student record remains blocked until the administrator corrects the verified enrollment record. When you approve someone as a reporter, or change them to reporter, and their email has no student record, a popup asks whether they may sign in without being on the student list. **Let them sign in** stores that choice for this one member (shown under their role in **People**); **Student list only** keeps the usual rule. Moving the member to a staff role clears the choice.
 6. Mark graduates as `graduated`, withdrawn students as `withdrawn` and suspended students as `suspended`. Disable a whole batch when needed. No student can edit these records or access dates.
 

@@ -89,3 +89,9 @@ test('a failed student-list check shows the error and saves nothing',async()=>{
  assert.equal(popupOpen(),false);assert.equal(calls.length,0);
  assert.equal(text(find(node=>node.props?.role==='alert')),'Use an official @bmsit.in or @bmsit.ac.in email.');
 });
+test('only the main admin is offered the Organisation admin role',()=>{
+ const roles=()=>field('Role').props.options.map(option=>option.value);
+ open(undefined);assert.deepEqual(roles(),['reporter','verifier','technician']);assert.match(text(tree),/Only the main admin can appoint administrators/);
+ hooks=[];props={...props,workspace:{...props.workspace,member:{role:'admin',main:true}}};render();
+ assert.deepEqual(roles(),['reporter','verifier','technician','admin']);assert.doesNotMatch(text(tree),/Only the main admin can appoint/);
+});

@@ -10,9 +10,19 @@ Each room or area in CampusCare can have a printed QR code by its door. Scanning
 - A code for a room that no longer exists, or one this account can't report in, shows a message instead of opening the form.
 - The codes are drawn in the browser by `lib/qr.ts`; no outside service is involved. A room link makes a version 5 code (37 × 37 modules) at error correction level M.
 
+## Adding rooms and printing as you go
+
+Admins survey a building with **Locations → Add rooms**, at the top of the page:
+
+1. Choose the **Building** and the **Floor** (Ground to 10th, Outdoor, any floor the building already uses, or **Other floor or area…** to name one).
+2. Type the **Room number or name**, for example `BSN 301` or `Charles Babbage Lab`, and choose **Add room**. Turn on **Private area** first for washrooms and similar rooms; it switches off again after each room.
+3. Choose **Print its QR code** to print that room's label straight away, or use the floor's list to print one room or **Print all** on that floor.
+
+Building and floor stay chosen after each room, so a whole floor goes in quickly. A room name already on that floor is refused, whatever its case.
+
 ## Printing labels
 
-1. Open **Locations**, find the building, and choose **Print QR codes**. Admins only; the button appears once the building has rooms.
+1. Open **Locations**, find the building, and choose **Print QR codes**. Admins only; the button appears once the building has rooms. (From **Add rooms**, the same sheet opens with just the rooms you chose ticked.)
 2. Tick the rooms you want and choose **Print**. Labels come out six to an A4 page, about 95 × 92 mm each with a 50 mm code, which scans comfortably from about half a metre. Cut along the dashed lines.
 3. Print from the public address, https://campuscare-dln.pages.dev. A code opens the address it was printed from, and the dialog warns you if that isn't an `https://` address.
 

@@ -23,6 +23,8 @@ export interface Member {
   active: number;
   /** 1 when an administrator let this reporter sign in without being on the student list. */
   direct_sign_in?: number;
+  /** True for the main administrator (BMSIT_ADMIN_EMAIL), who alone appoints, changes or removes administrators. Set by the server. */
+  main?: boolean;
 }
 
 export interface Site {

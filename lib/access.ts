@@ -1,7 +1,7 @@
 import {env} from 'cloudflare:workers';
 import {headers} from 'next/headers';
 import type {CampusUser} from './account';
-import {db,stmt,one,HttpError,uid} from './server';
+import {db,stmt,one,HttpError,uid,isMainAdmin} from './server';
 import {PILOT_ORG_ID,isPilotEmail,normaliseEmail} from './pilot';
 import {deliverVerificationCode,mailFailureDetails} from './mail';
 import {mailConfigured} from './mail';
@@ -40,9 +40,20 @@ export async function getVerifiedIdentity():Promise<CampusUser|null>{
  const name=student?.name||member?.name||session.email;
  return {userId:session.user_id,email:session.email,displayName:name,fullName:name};
 }
-type StudentRecord={status:string;cohort_active:number;starts_at:number;ends_at:number};
+type StudentRecord={cohort_id:string;status:string;cohort_active:number;starts_at:number;ends_at:number};
 const studentRecord=(email:string)=>one<StudentRecord>('SELECT s.*,c.active cohort_active,c.starts_at,c.ends_at FROM student_records s JOIN cohorts c ON c.id=s.cohort_id AND c.org_id=s.org_id WHERE s.org_id=? AND s.email=?',PILOT_ORG_ID,email);
 const recordAllowsSignIn=(student:StudentRecord,now:number)=>student.status==='active'&&!!student.cohort_active&&now>=student.starts_at&&now<student.ends_at;
+/* A student record decides whether its owner can sign in, so the rule that nobody changes the main administrator's
+ * access covers the student list too: another administrator can't add, edit or import the main administrator's record,
+ * or change its batch so that it stops letting them in. */
+export const MAIN_ADMIN_RECORD_MESSAGE='Only the main admin can change the main admin’s student record.';
+export function mainAdminRecordLocked(actor:{email:string},email:string){return !isMainAdmin(actor)&&isMainAdmin({email});}
+export async function assertBatchKeepsMainAdmin(actor:{email:string},batch:{id:string;startsAt:number;endsAt:number;active:boolean}){
+ const main=normaliseEmail(env.BMSIT_ADMIN_EMAIL||'');if(!main||isMainAdmin(actor))return;
+ const record=await studentRecord(main),now=Date.now();
+ if(record&&record.cohort_id===batch.id&&recordAllowsSignIn(record,now)&&!recordAllowsSignIn({...record,cohort_active:batch.active?1:0,starts_at:batch.startsAt,ends_at:batch.endsAt},now))
+  throw new HttpError(403,'This change would end the main admin’s access, so only the main admin can make it.');
+}
 export type StudentListStatus='active'|'inactive'|'none';
 // Where an email stands on the student list: 'active' lets them in, 'inactive' keeps them out, 'none' means no record.
 export async function studentListStatus(value:string):Promise<StudentListStatus>{

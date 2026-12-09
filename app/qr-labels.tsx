@@ -24,11 +24,12 @@ export function QrLabel({room,building,origin}:{room:CampusLocation;building:Bui
  </figcaption></figure>;
 }
 
-/** Locations → Print QR codes: pick a building's rooms and print their labels on A4, six to a page. */
-export default function QrLabels({building:buildingId,workspace,onClose}:{building:string;workspace:Workspace;onClose:()=>void}){
+/** Locations → Print QR codes: pick a building's rooms and print their labels on A4, six to a page.
+ * `rooms` starts with just those rooms ticked (from Add rooms); without it every room is ticked. */
+export default function QrLabels({building:buildingId,rooms:only,workspace,onClose}:{building:string;rooms?:string[];workspace:Workspace;onClose:()=>void}){
  const building=workspace.buildings.find(b=>b.id===buildingId);
  const rooms=useMemo(()=>workspace.locations.filter(l=>l.building_id===buildingId).sort((a,b)=>a.floor.localeCompare(b.floor,undefined,{numeric:true})||a.name.localeCompare(b.name,undefined,{numeric:true})),[workspace.locations,buildingId]);
- const [chosen,setChosen]=useState(()=>new Set(rooms.map(room=>room.id)));
+ const [chosen,setChosen]=useState(()=>new Set(rooms.filter(room=>!only||only.includes(room.id)).map(room=>room.id)));
  // While this is open, printing shows only the labels (see .qr-print in redesign.css).
  useEffect(()=>{const root=document.documentElement;root.classList.add('qr-printing');return()=>root.classList.remove('qr-printing');},[]);
  if(!building)return null;

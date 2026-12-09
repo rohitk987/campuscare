@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {authenticatedIdentity,membership,admin,all,one,stmt,uid,mutateRequest,safeError,HttpError} from '@/lib/server';
 import {PILOT_ORG_ID,isPilotEmail,normaliseEmail} from '@/lib/pilot';
-import {assertEligibility,loginIdentity,getVerifiedIdentity,mailConfigured,sendVerificationCode,verifyCode,clearVerification,studentListStatus} from '@/lib/access';
+import {assertEligibility,loginIdentity,getVerifiedIdentity,mailConfigured,sendVerificationCode,verifyCode,clearVerification,studentListStatus,MAIN_ADMIN_RECORD_MESSAGE,mainAdminRecordLocked,assertBatchKeepsMainAdmin} from '@/lib/access';
 import {ROSTER_CHUNK_ROWS,checkRoster,isRosterCells,planRoster} from '@/lib/roster';
 import type {RosterCohort,RosterRecord} from '@/lib/roster';
 export const dynamic='force-dynamic';
@@ -36,7 +36,7 @@ export async function POST(request:Request){try{
  if(data.action==='save_cohort'){
   const input=parse(z.object({id:z.string().optional(),name:z.string().trim().min(1).max(100),admissionYear:z.number().int().min(2000).max(2100),startsAt:z.number().int().nonnegative(),endsAt:z.number().int().positive(),active:z.boolean()}),data);
   if(input.endsAt<=input.startsAt)throw new HttpError(400,'The access end date must be after the start date.');
-  if(input.id){if(!await one('SELECT id FROM cohorts WHERE id=? AND org_id=?',input.id,PILOT_ORG_ID))throw new HttpError(404,'Batch not found.');await stmt('UPDATE cohorts SET name=?,admission_year=?,starts_at=?,ends_at=?,active=? WHERE id=? AND org_id=?',input.name,input.admissionYear,input.startsAt,input.endsAt,input.active?1:0,input.id,PILOT_ORG_ID).run();}
+  if(input.id){if(!await one('SELECT id FROM cohorts WHERE id=? AND org_id=?',input.id,PILOT_ORG_ID))throw new HttpError(404,'Batch not found.');await assertBatchKeepsMainAdmin(member,{id:input.id,startsAt:input.startsAt,endsAt:input.endsAt,active:input.active});await stmt('UPDATE cohorts SET name=?,admission_year=?,starts_at=?,ends_at=?,active=? WHERE id=? AND org_id=?',input.name,input.admissionYear,input.startsAt,input.endsAt,input.active?1:0,input.id,PILOT_ORG_ID).run();}
   else await stmt('INSERT INTO cohorts (id,org_id,name,admission_year,starts_at,ends_at,active) VALUES (?,?,?,?,?,?,?)',uid(),PILOT_ORG_ID,input.name,input.admissionYear,input.startsAt,input.endsAt,input.active?1:0).run();
   return json({ok:true});
  }
@@ -44,6 +44,7 @@ export async function POST(request:Request){try{
   const input=parse(z.object({email:z.string().email().max(200),name:z.string().trim().min(1).max(200),usn:z.string().trim().min(1).max(50),cohortId:z.string().min(1),status:z.enum(['active','graduated','withdrawn','suspended'])}),data);
   if(!isPilotEmail(input.email))throw new HttpError(400,'Use an official @bmsit.in or @bmsit.ac.in email.');
   if(!await one('SELECT id FROM cohorts WHERE id=? AND org_id=?',input.cohortId,PILOT_ORG_ID))throw new HttpError(400,'Select a valid BMSIT batch.');
+  if(mainAdminRecordLocked(member,input.email))throw new HttpError(403,MAIN_ADMIN_RECORD_MESSAGE);
   const email=normaliseEmail(input.email),duplicate=await one('SELECT email FROM student_records WHERE org_id=? AND usn=? AND email<>?',PILOT_ORG_ID,input.usn.toUpperCase(),email);
   if(duplicate)throw new HttpError(409,'That USN already belongs to another student email.');
   await stmt('INSERT INTO student_records (id,org_id,email,name,usn,cohort_id,status,updated_at) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(org_id,email) DO UPDATE SET name=excluded.name,usn=excluded.usn,cohort_id=excluded.cohort_id,status=excluded.status,updated_at=excluded.updated_at',uid(),PILOT_ORG_ID,email,input.name,input.usn.toUpperCase(),input.cohortId,input.status,Date.now()).run();
@@ -61,6 +62,9 @@ export async function POST(request:Request){try{
   // One lookup finds every existing record that shares an email or a USN with these rows.
   const existing=checked.rows.length?await all<RosterRecord>("SELECT email,usn,name,cohort_id,status FROM student_records WHERE org_id=? AND (email IN (SELECT value FROM json_each(?)) OR usn IN (SELECT value FROM json_each(?)))",PILOT_ORG_ID,JSON.stringify(checked.rows.map(row=>row.email)),JSON.stringify(checked.rows.map(row=>row.usn))):[];
   const plan=planRoster(checked,{cohorts,defaultCohortId:input.cohortId,existing});
+  // An import that would add or change the main administrator's record is a problem on that line, unless they import it.
+  const locked=checked.rows.find(row=>mainAdminRecordLocked(member,row.email)&&plan.writes.some(write=>write.email===row.email));
+  if(locked){plan.problems.push({line:locked.line,message:`${MAIN_ADMIN_RECORD_MESSAGE} Remove this row, or ask the main admin to import it.`});plan.problems.sort((a,b)=>a.line-b.line);}
   const report={summary:plan.summary,problems:plan.problems.slice(0,100),problemCount:plan.problems.length};
   if(!input.commit)return json({...report,imported:false});
   if(plan.problems.length)throw new HttpError(400,'Fix the problems listed for this file, then check it again. Nothing was imported.');
