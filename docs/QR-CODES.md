@@ -6,7 +6,7 @@ Each room or area in CampusCare can have a printed QR code by its door. Scanning
 
 - A code holds `https://<the address it was printed from>/?at=<room id>`, using the room's existing id. Nothing new is stored, so there is no database change.
 - After sign-in (or straight away, if the phone is already signed in), the report form opens with the room chosen. The address bar drops the `?at=` part, so refreshing doesn't open the form again.
-- If the location reading doesn't place the reporter in the room's building, the form says so. They can check again, which often helps indoors after a few seconds, or choose the place themselves. **Change the place** brings back the usual choices with the scanned room filled in.
+- The room can't be changed in a scanned report. If the location reading doesn't place the reporter in the room's building, the form says so and goes no further, so nobody can report a room they aren't at. Running the check again helps when the first reading indoors was poor. To report somewhere else, close the form and use **Report an issue**, which works as before.
 - A code for a room that no longer exists, or one this account can't report in, shows a message instead of opening the form.
 - The codes are drawn in the browser by `lib/qr.ts`; no outside service is involved. A room link makes a version 5 code (37 × 37 modules) at error correction level M.
 

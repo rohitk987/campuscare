@@ -54,23 +54,30 @@ test('a scanned room replaces the site, building, floor and room choices but kee
  await button('Check my location').props.onClick();await flush();
  assert.deepEqual(calls.map(c=>[c.action,c.data.siteId]),[['start_report','campus']],'the check runs against the room’s site');
  for(const label of ['Building or zone','Floor','Room or area'])assert.equal(field(label),null,label);
- assert.ok(field('Category'));assert.equal(place().props.action,'Change the place');
+ assert.ok(field('Category'));assert.ok(place(),'the room stays on show');
  submitStep();await flush();
  assert.match(text(tree),/Photo evidence is required/,'the room counts as chosen, so the form moves on to the photo');
 });
 
-test('a reading outside the scanned room’s building keeps the student on the check, with a way to choose',async()=>{
+test('a reading outside the scanned room’s building stops the report there',async()=>{
  candidates=[library];
  await button('Check my location').props.onClick();await flush();
- assert.match(error(),/doesn’t place you in BSN Block/);assert.ok(button('Check my location'),'still on the location step');assert.equal(field('Category'),null);
- place().props.onAction();await flush();
- assert.equal(field('Building or zone').props.value,'library','falls back to the buildings the reading matched');assert.equal(place(),null);assert.equal(error(),'');
+ assert.match(error(),/doesn’t place you in BSN Block, so you can’t report BSN 301 from here/);
+ assert.equal(field('Category'),null,'no description step');assert.equal(field('Building or zone'),null,'no other building offered');
+ assert.ok(place(),'still the scanned room');assert.ok(button('Check my location'),'the same check can run again');
+ candidates=[bsn];
+ await button('Check my location').props.onClick();await flush();
+ assert.ok(field('Category'),'a reading inside the block goes on');assert.equal(error(),'');
 });
 
-test('Change the place brings back the usual choices with the scanned room filled in',async()=>{
- await button('Check my location').props.onClick();await flush();
- place().props.onAction();await flush();
- assert.equal(field('Building or zone').props.value,'bsn');assert.equal(field('Floor').props.value,'3rd floor');assert.equal(field('Room or area').props.value,'bsn-301');
+test('a scanned report offers no way to swap the room for another',async()=>{
+ const escapes=()=>find(node=>typeof node.props?.onClick==='function'&&/place|room|building/i.test(text(node.props.children)));
+ assert.equal(escapes(),null,'before the check');assert.equal(place().props.onAction,undefined);
+ candidates=[library];await button('Check my location').props.onClick();await flush();
+ assert.equal(escapes(),null,'after a failed check');
+ candidates=[bsn];await button('Check my location').props.onClick();await flush();
+ assert.equal(escapes(),null,'after a passing check');
+ for(const label of ['Site','Building or zone','Floor','Room or area'])assert.equal(field(label),null,label);
 });
 
 test('without a code, or with a code for a room that is gone, the form asks for the site as before',async()=>{
