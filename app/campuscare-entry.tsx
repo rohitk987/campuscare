@@ -12,7 +12,7 @@ function WorkspaceLoading() {
 }
 
 export default function CampusCareEntry() {
- const [verified, setVerified] = useState(false);
+ const [verified, setVerified] = useState<boolean|null>(null);
  const [status, setStatus] = useState<AccessStatus>({});
  const [initialError, setInitialError] = useState('');
 
@@ -21,13 +21,14 @@ export default function CampusCareEntry() {
   accessStatus().then((result) => {
    if (!active) return;
    setStatus(result);
-   if (result.verified) setVerified(true);
+   setVerified(Boolean(result.verified));
   }).catch((error) => {
-   if (active) setInitialError((error as Error).message);
+   if (active) { setInitialError((error as Error).message); setVerified(false); }
   });
   return () => { active = false; };
  }, []);
 
+ if (verified === null) return <WorkspaceLoading/>;
  if (verified) return <Suspense fallback={<WorkspaceLoading/>}><CampusCare initiallyVerified/></Suspense>;
  return <VerificationPanel status={status} initialError={initialError} onVerified={() => setVerified(true)} onCodeSent={() => { void import('./campuscare').catch(() => {}); }}/>
 }

@@ -35,19 +35,39 @@ export function campusLayout(sites:Site[],buildings:Building[]){
  return {spots,rings,unmapped:loose.length>0&&mapped.length>0};
 }
 
-type Props={sites:Site[];buildings:Building[];pins:HeroPin[];selected:number;onSelect:(index:number)=>void;label:string;children?:ReactNode};
+/** Give each building its nearest free label cell so buildings sharing coordinates stay identifiable. */
+function buildingLabels(buildings:Building[],spots:Map<string,Spot>){
+ const columns=Math.max(16,Math.ceil(Math.sqrt(buildings.length*MAP_W/MAP_H)));
+ const rows=Math.max(11,Math.ceil(buildings.length/columns));
+ const cells=Array.from({length:columns*rows},(_,i)=>({
+  x:(i%columns+0.5)*MAP_W/columns,y:(Math.floor(i/columns)+0.5)*MAP_H/rows,
+ }));
+ return buildings.flatMap((b,i)=>{
+  const s=spots.get(b.id);
+  if(!s)return [];
+  const targetY=Math.min(MAP_H,s.y+(s.shape==='ring'?s.r:s.h/2)+16);
+  const distance=(p:{x:number;y:number})=>(p.x-s.x)**2+(p.y-targetY)**2;
+  let closest=0;
+  for(let j=1;j<cells.length;j++)if(distance(cells[j])<distance(cells[closest]))closest=j;
+  const [cell]=cells.splice(closest,1);
+  return [{...cell,id:b.id,number:i+1,name:b.name,anchorX:s.x,anchorY:s.y,r:Math.min(18,MAP_W/columns*.42,MAP_H/rows*.42)}];
+ });
+}
+
+type Props={showKey?:boolean;sites:Site[];buildings:Building[];pins:HeroPin[];selected:number;onSelect:(index:number)=>void;label:string;children?:ReactNode};
 
 /** The map itself: hatched buildings with their names, pins with a time tag, and a loupe on the chosen one.
     `children` is the card that describes the chosen pin. */
-export default function HeroMap({sites,buildings,pins,selected,onSelect,label,children}:Props){
+export default function HeroMap({sites,buildings,pins,selected,onSelect,label,children,showKey=true}:Props){
  const hatch='hatch-'+useId().replace(/[^a-zA-Z0-9]/g,'');
  const layout=useMemo(()=>campusLayout(sites,buildings),[sites,buildings]);
+ const labels=useMemo(()=>buildingLabels(buildings,layout.spots),[buildings,layout]);
  const placed=useMemo(()=>{
   const seen=new Map<string,number>();
   return pins.map(p=>{const s=p.buildingId?layout.spots.get(p.buildingId):undefined;if(!s||!p.buildingId)return null;const j=seen.get(p.buildingId)??0;seen.set(p.buildingId,j+1);const d=j?16*Math.sqrt(j):0,a=j*GOLDEN;return {x:s.x+d*Math.cos(a),y:s.y+d*Math.sin(a)};});
  },[pins,layout]);
  const at=placed[selected];
- return <div className="hero-map">
+ return <><div className="hero-map">
   <div className="hero-map-canvas" role="group" aria-label={label}>
    <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} aria-hidden="true" className="hero-map-art">
     <defs><pattern id={hatch} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" className="hero-map-hatch-line"/></pattern></defs>
@@ -56,14 +76,15 @@ export default function HeroMap({sites,buildings,pins,selected,onSelect,label,ch
     {[...layout.spots.entries()].map(([id,s])=>s.shape==='ring'
      ?<circle key={id} cx={s.x} cy={s.y} r={s.r} fill={`url(#${hatch})`} className="hero-map-building"/>
      :<rect key={id} x={s.x-s.w/2} y={s.y-s.h/2} width={s.w} height={s.h} rx="6" fill={`url(#${hatch})`} className="hero-map-building"/>)}
+    {labels.map(m=><line key={m.id} x1={m.anchorX} y1={m.anchorY} x2={m.x} y2={m.y} className="hero-map-leader"/>)}
+    {labels.map(m=><g key={m.id} className="hero-map-number"><title>{m.name}</title><circle cx={m.x} cy={m.y} r={m.r}/><text x={m.x} y={m.y} fontSize={m.r*1.35} textAnchor="middle" dominantBaseline="central">{m.number}</text></g>)}
    </svg>
    {layout.unmapped&&<span className="hero-map-note mono" style={{left:pct(PAD/MAP_W),top:pct((MAP_H-PAD-BAND+16)/MAP_H)}}>Not on the map yet</span>}
-   {[...layout.spots.entries()].map(([id,s])=><span key={id} className="hero-map-label mono" style={{left:pct(s.x/MAP_W),top:pct((s.y+(s.shape==='ring'?s.r+6:s.h/2+6))/MAP_H)}}>{s.name}</span>)}
    {at&&<span className="hero-map-loupe" aria-hidden="true" style={{left:pct(at.x/MAP_W),top:pct(at.y/MAP_H)}}/>}
    {pins.map((p,i)=>{const q=placed[i];if(!q)return null;return <button key={p.id} type="button" className={'hero-map-pin'+(q.x>MAP_W*0.62?' is-flip':'')} aria-label={p.label} aria-pressed={i===selected} onClick={()=>onSelect(i)} style={{left:pct(q.x/MAP_W),top:pct(q.y/MAP_H),zIndex:i===selected?4:3}}><span className="hero-map-dot" aria-hidden="true"/><span className="hero-map-tag mono" aria-hidden="true">{p.tag}</span></button>;})}
   </div>
   {children}
- </div>;
+ </div>{showKey&&labels.length>0&&<details className="map-key"><summary>Building key</summary><ol>{labels.map(m=><li key={m.id}>{m.name}</li>)}</ol></details>}</>;
 }
 
 /** The drifting contour lines behind both home pages' first screen. Decoration only. */

@@ -1,4 +1,5 @@
 'use client';
+import UrgentHelp from './urgent-help';
 import {useState} from 'react';
 import {ArrowRight,Bell,BookOpen,Camera,ChevronLeft,ChevronRight,CircleCheck,ListChecks,Map as MapIcon,Phone,ShieldAlert,UserRound} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
@@ -110,7 +111,7 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
   <section className="home-section" aria-label="Emergencies">
    <div className="home-alarm">
     <span className="home-alarm-icon" aria-hidden="true"><ShieldAlert size={24}/></span>
-    <div><p className="home-alarm-title">Something dangerous? Call, don’t report.</p><p>{org.emergency_contact||'Fire, smoke, sparks, flooding or someone hurt: call campus security straight away.'}</p></div>
+    <div><p className="home-alarm-title">Something dangerous? Call, don’t report.</p><UrgentHelp instructions={org.emergency_contact}/></div>
     <button type="button" className="home-button is-light" onClick={()=>onNavigate('help','contacts')}>Contacts<ArrowRight size={16} aria-hidden="true"/></button>
    </div>
   </section>

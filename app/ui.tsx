@@ -19,7 +19,7 @@ export function Empty({title='Nothing here yet',children}:{title?:string;childre
 /** Categorical slots 1 to 8 follow the domain's category order; "Other" (and anything unknown) is neutral. */
 export function categorySlot(category:string){const i=categories.indexOf(category);return i>=0&&i<8?i+1:0;}
 export function CategoryChip({category}:{category:string}){return <span className="category-chip" style={{['--chip' as string]:`var(--color-category-${categorySlot(category)})`}}>{category}</span>}
-export function PriorityBadge({score,band}:{score?:number;band?:string}){if(score==null||!band)return null;return <span className={'priority-badge band-'+band.toLowerCase()} title={`Priority score ${score} of 100`}><b>{score}</b>{band}</span>}
+export function PriorityBadge({score,band}:{score?:number;band?:string}){if(score==null||!band)return null;return <span className={'priority-badge band-'+band.toLowerCase()} title={`Suggested priority ${score} of 100`}><b>{score}</b>{band}</span>}
 function nameSlot(name:string){let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))>>>0;return h%8+1;}
 export function Avatar({name,size='md'}:{name:string;size?:'sm'|'md'}){return <span className={'avatar avatar-'+size} style={{['--avatar' as string]:`var(--color-category-${nameSlot(name)})`}} aria-hidden="true">{initials(name)}</span>}
 export function Meter({value,label}:{value:number;label?:string}){return <span className="meter" role="img" aria-label={label||`${Math.round(value*100)}%`}><span style={{['--v' as string]:Math.max(0,Math.min(1,value))}}/></span>}

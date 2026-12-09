@@ -634,9 +634,14 @@ test('verified reporter, admin and assigned technician complete repair and revie
  assert.equal((await act('start')).status,403);
  cookie=adminCookie;assert.equal((await act('assign',{assigneeId:worker.id})).status,200);
  cookie=workerCookie;for(const event of ['start','hold','start','resolve'])assert.equal((await act(event)).status,200);
- cookie=reporterCookie;visitor=user(reporter);assert.equal((await act('close')).status,200);assert.equal((await act('request_reopen')).status,200);
+ const listedRepair=async()=> (await (await get(`op=workspace&org=${PILOT_ORG_ID}`)).json()).tickets.find(t=>t.id===id);
+ const resolver=row("SELECT actor FROM events WHERE complaint_id=? AND action='resolve'",id).actor;
+ database.prepare('UPDATE members SET name=? WHERE id=?').run('New display name',worker.id);
+ assert.equal((await listedRepair()).resolved_by,resolver);
+ cookie=reporterCookie;visitor=user(reporter);assert.equal((await listedRepair()).resolved_by,null);assert.equal((await act('close')).status,200);assert.equal((await act('request_reopen')).status,200);
  assert.equal(row('SELECT status FROM complaints WHERE id=?',id).status,'closed');assert.equal((await act('approve_reopen')).status,403);
- cookie=adminCookie;assert.equal((await act('approve_reopen')).status,200);
+ cookie=adminCookie;assert.equal((await listedRepair()).resolved_by,resolver);assert.equal((await act('approve_reopen')).status,200);
+ assert.equal((await listedRepair()).resolved_by,null);
  const ticket=row('SELECT * FROM complaints WHERE id=?',id);assert.equal(ticket.status,'assigned');assert.equal(ticket.reopen,'none');assert.equal(ticket.resolved_at,null);
  assert.equal(row('SELECT COUNT(*) n FROM complaints').n,1);assert.equal(row('SELECT COUNT(*) n FROM events WHERE complaint_id=?',id).n,10);
  assert.equal(row('SELECT COUNT(*) n FROM notifications WHERE user_id=?',reporter).n,9);

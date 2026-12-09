@@ -10,14 +10,14 @@ export function matchReasons(parts:DuplicateMatch['parts']){
  if(parts.space>=0.999)out.push('same room');else if(parts.space>=0.5)out.push('next to each other');else if(parts.space>=0.3)out.push('same building');
  if(parts.time>=0.9)out.push('reported within a day');else if(parts.time>=0.5)out.push('within a week');
  if(parts.text>=0.4)out.push('similar wording');
- if(parts.photo!=null&&parts.photo>=0.8)out.push('same photo');else if(parts.photo)out.push('similar photo');
+ if(parts.photo)out.push('similar photo');
  if(parts.category<1)out.push('filed under different categories');
  return out;
 }
 
 function factorText(f:PriorityFactor){
  switch(f.key){
-  case 'severity':return `${f.detail} faults are urgent by default`;
+  case 'severity':return `${f.detail} contributes ${f.contribution.toFixed(1)} points for category severity`;
   case 'safety':return `Possible safety risk: ${f.detail}`;
   case 'crowd':return `Affects others: ${f.detail}`;
   case 'age':return `Waiting ${f.detail}`;
