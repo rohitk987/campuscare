@@ -6,12 +6,12 @@ import {build} from 'esbuild';
 // Exercise the production root component with a small hook renderer and synthetic
 // API responses. Visual child components are boundaries; access effects are real.
 const original={window:globalThis.window,document:globalThis.document,setInterval:globalThis.setInterval,clearInterval:globalThis.clearInterval};
-let hooks=[],cursor=0,effects=[],dirty=false,tree,visitor,delayed=[],delayWorkspace=false;
+let hooks=[],cursor=0,effects=[],dirty=false,tree,visitor,delayed=[],delayWorkspace=false,rooms=[],toasts=[];
 const listeners=new Map();
 const admin={id:'admin-id',email:'admin@bmsit.in',name:'Admin'},student={id:'student-id',email:'student@bmsit.in',name:'Student'};
 const org={id:'bmsit-pilot',name:'BMSIT',color:'#305bea',demo:0};
 const copy=value=>JSON.parse(JSON.stringify(value));
-function workspace(identity){return {accessIdentity:{id:identity.id,email:identity.email},member:{role:identity.id===admin.id?'admin':'reporter'},sites:[],buildings:[],locations:[],members:[],notifications:[],following:[],tickets:identity.id===admin.id?[{id:'private',title:'Private admin-only issue',category:'Electrical',ticket_no:'CC-1',verification:'verified',status:'open',reopen:'none',priority:'Normal',building:'A',room:'Office',floor:'1',created_at:Date.now()}]:[]};}
+function workspace(identity){return {accessIdentity:{id:identity.id,email:identity.email},member:{role:identity.id===admin.id?'admin':'reporter'},sites:[],buildings:[],locations:copy(rooms),members:[],notifications:[],following:[],tickets:identity.id===admin.id?[{id:'private',title:'Private admin-only issue',category:'Electrical',ticket_no:'CC-1',verification:'verified',status:'open',reopen:'none',priority:'Normal',building:'A',room:'Office',floor:'1',created_at:Date.now()}]:[]};}
 const harness={
  useState(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:typeof initial==='function'?initial():initial};return [hooks[index].value,next=>{hooks[index].value=typeof next==='function'?next(hooks[index].value):next;dirty=true;}];},
  useRef(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:{current:initial}};return hooks[index].value;},
@@ -19,6 +19,7 @@ const harness={
  useMemo(factory,deps){const index=cursor++,previous=hooks[index];if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i])))hooks[index]={deps,value:factory()};return hooks[index].value;},
  useEffect(fn,deps){const index=cursor++,previous=hooks[index];if(!previous||!deps||deps.some((value,i)=>!Object.is(value,previous.deps[i]))){hooks[index]={deps,cleanup:previous?.cleanup};effects.push(()=>{previous?.cleanup?.();hooks[index].cleanup=fn();});}},
  api:async()=>({ok:true}),
+ toastError:message=>toasts.push(message),
  accessStatus:async()=>({userId:visitor.id,email:visitor.email,verified:true,configured:true}),
  async read(query){
   const identity=copy(visitor);
@@ -34,7 +35,7 @@ const iconNames=source.match(/import \{([^}]+)\} from 'lucide-react'/)[1].split(
 const uiNames=['Sidebar','SidebarContent','SidebarFooter','SidebarHeader','SidebarInset','SidebarMenu','SidebarMenuButton','SidebarMenuItem','SidebarProvider','SidebarTrigger','Button','Input','Table','TableBody','TableCell','TableHead','TableHeader','TableRow','DropdownMenu','DropdownMenuTrigger','DropdownMenuContent','DropdownMenuItem','DropdownMenuSeparator','DropdownMenuLabel','Tabs','TabsList','TabsTrigger','Dialog','DialogContent','DialogHeader','DialogTitle','DialogDescription','AlertDialog','AlertDialogContent','AlertDialogHeader','AlertDialogTitle','AlertDialogDescription','AlertDialogFooter','AlertDialogCancel','AlertDialogAction','Toaster','Picker','Field','Empty','Busy','VerificationPanel','StudentAccessPanel'];
 const placeholders=names=>names.map(name=>`export function ${name}(){return null;}`).join('\n');
 const bundle=await build({entryPoints:['app/campuscare.tsx'],bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'client-test-boundaries',setup(plugin){
- plugin.onResolve({filter:/^(react(?:\/jsx-runtime)?|lucide-react|sonner|next\/image|@\/components\/ui\/.*|\.\/ui|\.\/access-panel|\.\/signin-panel|\.\/access-client|\.\/admin-dialog|\.\/report-dialog|\.\/ticket-sheet|\.\/insights-panel|\.\/app-header|\.\/home-staff|\.\/home-student|\.\/more-pages|\.\/scroll-feel)$/},args=>({path:args.path,namespace:'client-boundary'}));
+ plugin.onResolve({filter:/^(react(?:\/jsx-runtime)?|lucide-react|sonner|next\/image|@\/components\/ui\/.*|\.\/ui|\.\/access-panel|\.\/signin-panel|\.\/access-client|\.\/admin-dialog|\.\/report-dialog|\.\/ticket-sheet|\.\/insights-panel|\.\/app-header|\.\/home-staff|\.\/home-student|\.\/more-pages|\.\/scroll-feel|\.\/qr-labels)$/},args=>({path:args.path,namespace:'client-boundary'}));
  plugin.onLoad({filter:/.*/,namespace:'client-boundary'},args=>{
   if(args.path==='react')return {contents:"export const {useState,useEffect,useRef,useCallback,useMemo}=globalThis.__campuscareClientTest;"};
   if(args.path==='react/jsx-runtime')return {contents:"export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='fragment';"};
@@ -50,7 +51,8 @@ const bundle=await build({entryPoints:['app/campuscare.tsx'],bundle:true,write:f
   if(args.path==='./home-student')return {contents:"export default function StudentHome(){return null;}"};
   if(args.path==='./more-pages')return {contents:placeholders(['HelpPage','MapPage','ProfilePage','UpdatesPage'])};
   if(args.path==='./scroll-feel')return {contents:"export function useScrollFeel(){}"};
-  return {contents:placeholders(uiNames)+"\nexport const toast={success(){},error(){}};"};
+  if(args.path==='./qr-labels')return {contents:"export default function QrLabels(){return null;}"};
+  return {contents:placeholders(uiNames)+"\nexport const toast={success(){},error:message=>globalThis.__campuscareClientTest.toastError(message)};"};
  });
 }}]});
 const {default:CampusCare}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
@@ -59,7 +61,7 @@ async function flush(){for(let i=0;i<30;i++){if(dirty)render();await new Promise
 function find(value,predicate){if(!value||typeof value!=='object')return null;if(predicate(value))return value;for(const item of Object.values(value)){if(typeof item==='function')continue;if(Array.isArray(item)){for(const child of item){const found=find(child,predicate);if(found)return found;}}else{const found=find(item,predicate);if(found)return found;}}return null;}
 const containsPrivate=()=>JSON.stringify(tree).includes('Private admin-only issue');
 beforeEach(()=>{
- hooks=[];cursor=0;effects=[];dirty=true;tree=null;visitor=copy(admin);delayed=[];delayWorkspace=false;listeners.clear();
+ hooks=[];cursor=0;effects=[];dirty=true;tree=null;visitor=copy(admin);delayed=[];delayWorkspace=false;rooms=[];toasts=[];listeners.clear();
  globalThis.window={addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:(type,fn)=>{if(listeners.get(type)===fn)listeners.delete(type);},setTimeout,clearTimeout};
  globalThis.document={documentElement:{style:{setProperty(){}}}};
  globalThis.setInterval=()=>1;globalThis.clearInterval=()=>{};
@@ -99,4 +101,18 @@ test('refresh restores the active view for this account and role only',async()=>
  find(tree,node=>node.type?.name==='AppHeader').props.onNavigate('repairs');
  await flush();
  assert.ok(find(tree,node=>node.type?.name==='StudentHome'));
+});
+test('a scanned room code opens the report form at that room once, and tidies the address',async()=>{
+ rooms=[{id:'room-301',building_id:'bsn',floor:'3rd floor',name:'BSN 301',private:0}];visitor=copy(student);let address=null;
+ globalThis.window.location={href:'https://campuscare-dln.pages.dev/?at=room-301'};
+ globalThis.window.history={state:null,replaceState:(state,title,url)=>{address=url;}};
+ await flush();
+ const report=find(tree,node=>node.type?.name==='ReportDialog');assert.ok(report);assert.equal(report.props.place,'room-301');assert.equal(address,'/');
+ // Submitting reloads the workspace; the code (still in this fake address) must not open the form again.
+ await report.props.onCreated('new-ticket');report.props.onClose();await flush();assert.equal(find(tree,node=>node.type?.name==='ReportDialog'),null);
+ listeners.get('focus')();await flush();assert.equal(find(tree,node=>node.type?.name==='ReportDialog'),null,'a code opens the form once');
+});
+test('a code for a room outside the workspace explains instead of opening the form',async()=>{
+ visitor=copy(student);globalThis.window.location={href:'https://campuscare-dln.pages.dev/?at=room-gone'};globalThis.window.history={state:null,replaceState(){}};
+ await flush();assert.equal(find(tree,node=>node.type?.name==='ReportDialog'),null);assert.match(toasts.join(' '),/isn’t linked to a room you can report in/);
 });
