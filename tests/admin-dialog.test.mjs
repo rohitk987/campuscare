@@ -95,3 +95,21 @@ test('only the main admin is offered the Organisation admin role',()=>{
  hooks=[];props={...props,workspace:{...props.workspace,member:{role:'admin',main:true}}};render();
  assert.deepEqual(roles(),['reporter','verifier','technician','admin']);assert.doesNotMatch(text(tree),/Only the main admin can appoint/);
 });
+test('rooms in a campus building use its fixed floors; any other building keeps a typed level',async()=>{
+ props={config:{type:'location',buildingId:'bsn'},org:{id:'bmsit-pilot'},workspace:{sites:[],buildings:[{id:'bsn',name:'BSN Block'},{id:'shed',name:'Sports shed'}]},onClose:()=>{closed=true;},onSaved:async result=>{saved.push(result);}};render();
+ assert.deepEqual(field('Floor').props.options.map(option=>option.value),['Ground floor','1st floor','2nd floor','3rd floor','4th floor','5th floor']);
+ assert.equal(field('Floor').props.value,'Ground floor');assert.equal(field('Floor or area level'),null);
+ field('Room or area name').props.onChange('BSN 305');field('Floor').props.onChange('3rd floor');await flush();
+ await submit();
+ assert.deepEqual(calls,[{action:'add_location',data:{orgId:'bmsit-pilot',buildingId:'bsn',name:'BSN 305',floor:'3rd floor',private:false}}]);
+ // Another building keeps the typed level, and switching back picks a fixed floor again.
+ hooks=[];calls=[];render();
+ field('Building or zone').props.onChange('shed');await flush();
+ assert.equal(field('Floor'),null);field('Floor or area level').props.onChange('Outdoor');field('Room or area name').props.onChange('Shed');await flush();
+ await submit();assert.equal(calls[0].data.floor,'Outdoor');
+ field('Building or zone').props.onChange('bsn');await flush();
+ assert.equal(field('Floor').props.value,'Ground floor','a typed level that is not one of its floors falls back to the ground floor');
+ hooks=[];calls=[];render();field('Building or zone').props.onChange('shed');await flush();field('Floor or area level').props.onChange('Outdoor');await flush();
+ field('Building or zone').props.onChange('bsn');field('Room or area name').props.onChange('BSN G01');await flush();await submit();
+ assert.equal(calls[0].data.floor,'Ground floor','and that is the floor it saves');
+});

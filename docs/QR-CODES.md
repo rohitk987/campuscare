@@ -12,13 +12,24 @@ Each room or area in CampusCare can have a printed QR code by its door. Scanning
 
 ## Adding rooms and printing as you go
 
-Admins survey a building with **Locations → Add rooms**, at the top of the page:
+Admins survey the campus with **Locations → Add rooms**, at the top of the page. The buildings and their floors are fixed (`lib/campus.ts`):
 
-1. Choose the **Building** and the **Floor** (Ground to 10th, Outdoor, any floor the building already uses, or **Other floor or area…** to name one).
-2. Type the **Room number or name**, for example `BSN 301` or `Charles Babbage Lab`, and choose **Add room**. Turn on **Private area** first for washrooms and similar rooms; it switches off again after each room.
+| Building | Floors |
+| --- | --- |
+| BSN Block | Ground to 5th |
+| Lab Block (CV Raman Block) | Ground to 5th |
+| Academic Block | Ground to 4th |
+| Boys’ Hostel (A, B, C blocks) | A, B and C Block, each ground to 7th |
+
+BSN Block's 5th floor is confirmed by the college's newsletters (Seminar Hall 510). The other floor counts are estimates from the buildings' heights: confirm them on campus and change `lib/campus.ts` if they're wrong.
+
+1. Choose the **Building** and the **Floor**.
+2. Type the **Room number or name**, for example `301` or `Charles Babbage Lab`, and choose **Add room**. Turn on **Private area** first for washrooms, hostel rooms and the like; it switches off again after each room.
 3. Choose **Print its QR code** to print that room's label straight away, or use the floor's list to print one room or **Print all** on that floor.
 
 Building and floor stay chosen after each room, so a whole floor goes in quickly. A room name already on that floor is refused, whatever its case.
+
+A building already saved under Locations is used when its name matches, for example `BSN Block` or `CV Raman Block`. A building that isn't set up yet is added with its first room, at its place on the campus map (drafted from OpenStreetMap building outlines), under the site whose circle holds it. You can adjust its centre and radius under Locations. Floors that a building's saved rooms already use stay listed after the fixed ones. The building editor's **Add room or area** offers the same fixed floors for these four buildings.
 
 ## Printing labels
 

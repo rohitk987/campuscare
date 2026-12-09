@@ -100,7 +100,8 @@ export async function POST(request:Request){try{
  }
  if(action==='save_building'){
   admin(member);const d=parse(z.object({id:z.string().optional(),siteId:id,name:text,latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),radius:z.number().min(5).max(1000)}),data);await siteFor(orgId,d.siteId,member);
-  if(d.id){const b=await one<{id:string}>('SELECT id FROM buildings WHERE id=? AND org_id=? AND site_id=?',d.id,orgId,d.siteId);if(!b)throw new HttpError(404,'Building not found.');await stmt('UPDATE buildings SET name=?,latitude=?,longitude=?,radius=? WHERE id=? AND org_id=?',d.name,d.latitude,d.longitude,d.radius,d.id,orgId).run();}else await insert('buildings',{id:uid(),org_id:orgId,site_id:d.siteId,name:d.name,latitude:d.latitude,longitude:d.longitude,radius:d.radius}).run();return json({ok:true});
+  const buildingId=d.id||uid();
+  if(d.id){const b=await one<{id:string}>('SELECT id FROM buildings WHERE id=? AND org_id=? AND site_id=?',d.id,orgId,d.siteId);if(!b)throw new HttpError(404,'Building not found.');await stmt('UPDATE buildings SET name=?,latitude=?,longitude=?,radius=? WHERE id=? AND org_id=?',d.name,d.latitude,d.longitude,d.radius,d.id,orgId).run();}else await insert('buildings',{id:buildingId,org_id:orgId,site_id:d.siteId,name:d.name,latitude:d.latitude,longitude:d.longitude,radius:d.radius}).run();return json({ok:true,id:buildingId});
  }
  if(action==='add_location'){
   admin(member);const d=parse(z.object({buildingId:id,floor:text,name:text,private:z.boolean()}),data);const b=await one<{id:string}>('SELECT id FROM buildings WHERE org_id=? AND id=?',orgId,d.buildingId);if(!b)throw new HttpError(400,'Invalid building.');const locationId=uid();await insert('locations',{id:locationId,org_id:orgId,building_id:d.buildingId,floor:d.floor,name:d.name,private:d.private?1:0}).run();return json({ok:true,id:locationId});

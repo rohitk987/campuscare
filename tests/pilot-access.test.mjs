@@ -330,12 +330,14 @@ test('another administrator can’t change the main administrator’s student re
  assert.equal((await accessPost('save_student',{...record,name:'Main admin',status:'active'})).status,200);
  assert.equal(row('SELECT name FROM student_records WHERE email=?',ADMIN).name,'Main admin');
 });
-test('adding a room returns its id, so its QR code can be printed straight away',async()=>{
+test('adding a building or a room returns its id, so a room can be added and its QR code printed straight away',async()=>{
  await signIn(ADMIN);
  assert.equal((await post('save_site',{orgId:PILOT_ORG_ID,name:'Campus',latitude:13.1335,longitude:77.5672,radius:300,enabled:true})).status,200);
  const siteId=row('SELECT id FROM sites WHERE org_id=?',PILOT_ORG_ID).id;
- assert.equal((await post('save_building',{orgId:PILOT_ORG_ID,siteId,name:'BSN Block',latitude:13.1336,longitude:77.5671,radius:50})).status,200);
- const buildingId=row('SELECT id FROM buildings WHERE org_id=?',PILOT_ORG_ID).id;
+ const saved=await post('save_building',{orgId:PILOT_ORG_ID,siteId,name:'BSN Block',latitude:13.1336,longitude:77.5671,radius:50});assert.equal(saved.status,200);
+ const buildingId=row('SELECT id FROM buildings WHERE org_id=?',PILOT_ORG_ID).id;assert.equal((await saved.json()).id,buildingId);
+ const renamed=await post('save_building',{orgId:PILOT_ORG_ID,siteId,id:buildingId,name:'BSN Block',latitude:13.13397,longitude:77.56806,radius:50});
+ assert.equal((await renamed.json()).id,buildingId,'an edit returns the same id');assert.equal(row('SELECT COUNT(*) n FROM buildings').n,1);
  const added=await post('add_location',{orgId:PILOT_ORG_ID,buildingId,floor:'3rd floor',name:'301',private:false});assert.equal(added.status,200);
  const body=await added.json();assert.deepEqual({...row('SELECT building_id,floor,name FROM locations WHERE id=?',body.id)},{building_id:buildingId,floor:'3rd floor',name:'301'});
 });
