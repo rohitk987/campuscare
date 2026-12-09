@@ -16,12 +16,13 @@ Admins survey the campus with **Locations → Add rooms**, at the top of the pag
 
 | Building | Floors |
 | --- | --- |
-| BSN Block | Ground to 5th |
-| Lab Block (CV Raman Block) | Ground to 5th |
-| Academic Block | Ground to 4th |
-| Boys’ Hostel (A, B, C blocks) | A Block ground to 3rd, B Block ground to 4th, C Block ground to 5th |
+| BSN Block | 6: ground to 5th |
+| Lab Block (CV Raman Block) | 6: ground to 5th |
+| Academic Block | 4: ground to 3rd |
+| SJB Block | 5: ground to 4th |
+| Boys’ Hostel (A, B, C blocks) | A Block 3, B Block 4, C Block 5: ground to 2nd, 3rd and 4th |
 
-BSN Block's 5th floor is confirmed by the college's newsletters (Seminar Hall 510), and the hostel's floors by the pilot's main admin. The Lab Block and Academic Block counts are estimates from the buildings' heights: confirm them on campus and change `lib/campus.ts` if they're wrong.
+Floor counts include the ground floor, as the pilot's main admin gave them. BSN Block's matches Seminar Hall 510 on its 5th floor, in the college's newsletters. SJB Block is placed at the Silver Jubilee wing beside the Academic Block on the campus map. If a count or a place is wrong, change `lib/campus.ts`.
 
 1. Choose the **Building** and the **Floor**.
 2. Type the **Room number or name**, for example `301` or `Charles Babbage Lab`, and choose **Add room**. Turn on **Private area** first for washrooms, hostel rooms and the like; it switches off again after each room.
@@ -29,7 +30,7 @@ BSN Block's 5th floor is confirmed by the college's newsletters (Seminar Hall 51
 
 Building and floor stay chosen after each room, so a whole floor goes in quickly. A room name already on that floor is refused, whatever its case.
 
-A building already saved under Locations is used when its name matches, for example `BSN Block` or `CV Raman Block`. A building that isn't set up yet is added with its first room, at its place on the campus map (drafted from OpenStreetMap building outlines), under the site whose circle holds it. You can adjust its centre and radius under Locations. Floors that a building's saved rooms already use stay listed after the fixed ones. The building editor's **Add room or area** offers the same fixed floors for these four buildings.
+A building already saved under Locations is used when its name matches, for example `BSN Block` or `CV Raman Block`. A building that isn't set up yet is added with its first room, at its place on the campus map (drafted from OpenStreetMap building outlines), under the site whose circle holds it. You can adjust its centre and radius under Locations. Floors that a building's saved rooms already use stay listed after the fixed ones. The building editor's **Add room or area** offers the same fixed floors for these buildings.
 
 ## Printing labels
 

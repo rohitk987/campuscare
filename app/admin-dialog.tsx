@@ -14,7 +14,7 @@ type AdminDialogProps={config:AdminDialogConfig;org:Organisation;workspace:Works
 export default function AdminDialog({config,org,workspace,onClose,onSaved}:AdminDialogProps){
  const type=config.type,original=config.record||{};const [v,setV]=useState<AdminForm>({...original,name:original.name||'',type:'College',latitude:original.latitude??'',longitude:original.longitude??'',radius:original.radius||(type==='building'?35:150),enabled:!!original.enabled,siteId:original.site_id||workspace.sites[0]?.id||'',buildingId:config.buildingId||workspace.buildings[0]?.id||'',floor:'Ground floor',private:false,email:original.email||'',role:original.role||'reporter',site_scope:original.site_scope||'*',active:original.active!==0});
  const editing=type==='member'&&!!original.id;
- // Rooms in the four campus buildings use that building's fixed floors; any other building or zone takes a typed level.
+ // Rooms in the fixed campus buildings use that building's floors; any other building or zone takes a typed level.
  const campusFloors=type==='location'?campusBuildingNamed(workspace.buildings.find((b:Building)=>b.id===v.buildingId)?.name||'')?.floors:undefined;
  const locationFloor=campusFloors?campusFloors.find(floor=>sameText(floor,v.floor))??campusFloors[0]:v.floor;
  const [busy,setBusy]=useState(false),[error,setError]=useState('');const set=(k:keyof AdminForm)=>(value:string|boolean)=>setV(previous=>({...previous,[k]:value}));

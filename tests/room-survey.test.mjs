@@ -54,22 +54,23 @@ function open({buildings=[{id:'bsn',org_id:'bmsit-pilot',site_id:'campus',name:'
 const floorsUpTo=top=>['Ground floor',...['1st','2nd','3rd','4th','5th','6th','7th'].slice(0,top).map(floor=>`${floor} floor`)];
 beforeEach(()=>{hooks=[];cursor=0;dirty=false;tree=null;calls=[];failure=null;printed=[];reloads=0;server=null;});
 
-test('the four campus buildings are fixed, each with its own floors',()=>{
+test('the campus buildings are fixed, each with its own floors, counted from the ground floor',()=>{
  open();
- assert.deepEqual(options('Building'),['BSN Block','Lab Block (CV Raman Block)','Academic Block','Boys’ Hostel (A, B, C blocks)']);
+ assert.deepEqual(options('Building'),['BSN Block','Lab Block (CV Raman Block)','Academic Block','SJB Block','Boys’ Hostel (A, B, C blocks)']);
  assert.deepEqual(options('Floor'),floorsUpTo(5));
  const byKey=Object.fromEntries(campus.CAMPUS_BUILDINGS.map(building=>[building.key,building.floors]));
- assert.deepEqual(byKey.lab,floorsUpTo(5));assert.deepEqual(byKey.academic,floorsUpTo(4));
+ // Six floors run from the ground floor to the 5th, and so on.
+ assert.deepEqual(byKey.lab,floorsUpTo(5));assert.deepEqual(byKey.academic,floorsUpTo(3));assert.deepEqual(byKey.sjb,floorsUpTo(4));
  assert.deepEqual(byKey.hostel,[
-  'A Block, ground floor','A Block, 1st floor','A Block, 2nd floor','A Block, 3rd floor',
-  'B Block, ground floor','B Block, 1st floor','B Block, 2nd floor','B Block, 3rd floor','B Block, 4th floor',
-  'C Block, ground floor','C Block, 1st floor','C Block, 2nd floor','C Block, 3rd floor','C Block, 4th floor','C Block, 5th floor',
+  'A Block, ground floor','A Block, 1st floor','A Block, 2nd floor',
+  'B Block, ground floor','B Block, 1st floor','B Block, 2nd floor','B Block, 3rd floor',
+  'C Block, ground floor','C Block, 1st floor','C Block, 2nd floor','C Block, 3rd floor','C Block, 4th floor',
  ]);
 });
 
 test('saved buildings are matched to the campus buildings by name, whatever the spelling',()=>{
  const named=name=>campus.campusBuildingNamed(name)?.key;
- assert.deepEqual(['BSN Block','bsn block','B.S. Narayan Block','Lab Block','CV Raman Block','Lab Block (CV Raman Block)','Main Block','Academic block','Boys’ Hostel (A, B, C blocks)','Boys hostel'].map(named),['bsn','bsn','bsn','lab','lab','lab','academic','academic','hostel','hostel']);
+ assert.deepEqual(['BSN Block','bsn block','B.S. Narayan Block','Lab Block','CV Raman Block','Lab Block (CV Raman Block)','Main Block','Academic block','SJB Block','Silver Jubilee Block','Boys’ Hostel (A, B, C blocks)','Boys hostel'].map(named),['bsn','bsn','bsn','lab','lab','lab','academic','academic','sjb','sjb','hostel','hostel']);
  assert.equal(named('Sports shed'),undefined);assert.equal(named(''),undefined);
  // A building's other floors stay listed after its fixed ones, so rooms already saved there still show.
  assert.deepEqual(floorChoices(['Ground floor','1st floor'],['1ST FLOOR',' Terrace ','terrace','Basement']),['Ground floor','1st floor','Basement','Terrace']);
@@ -99,7 +100,7 @@ test('a campus building that isn’t set up yet is added at its place on the cam
  const far={...SITE,id:'annexe',name:'Annexe',latitude:13.2,longitude:77.6,radius:100};
  open({sites:[far,SITE]});
  await choose('Building','academic');
- assert.deepEqual(options('Floor'),floorsUpTo(4));assert.match(footnote(),/Academic Block isn’t set up yet/);assert.equal(heading(),'Academic Block, Ground floor: 0 rooms');
+ assert.deepEqual(options('Floor'),floorsUpTo(3));assert.match(footnote(),/Academic Block isn’t set up yet/);assert.equal(heading(),'Academic Block, Ground floor: 0 rooms');
  await choose('Floor','2nd floor');await choose('Room number or name','Seminar Hall II');await submit();
  assert.deepEqual(calls,[
   {action:'save_building',data:{orgId:'bmsit-pilot',siteId:'campus',name:'Academic Block',latitude:13.1334,longitude:77.56728,radius:65}},
@@ -121,7 +122,7 @@ test('if the room fails after its building was set up, the panel reloads so the 
  failure={action:'add_location',error:new Error('The room could not be saved.')};
  await choose('Room number or name','B-305');await submit();
  assert.equal(text(role('alert')),'The room could not be saved.');assert.equal(reloads,1);assert.equal(field('Room number or name').props.value,'B-305');
- assert.equal(savedBuilding(props.workspace,campus.CAMPUS_BUILDINGS[3]).id,'new-building-1');assert.equal(footnote(),'');
+ assert.equal(savedBuilding(props.workspace,campus.CAMPUS_BUILDINGS.find(building=>building.key==='hostel')).id,'new-building-1');assert.equal(footnote(),'');
  failure=null;await submit();
  assert.deepEqual(calls.map(call=>call.action),['save_building','add_location','add_location']);
  assert.deepEqual(calls[2].data,{orgId:'bmsit-pilot',buildingId:'new-building-1',floor:'B Block, 3rd floor',name:'B-305',private:false});
