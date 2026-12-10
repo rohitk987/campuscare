@@ -72,7 +72,7 @@ async function bundleRoute(entry){
 }
 const campus=await bundleRoute('app/api/campuscare/route.ts');
 const access=await bundleRoute('app/api/access/route.ts');
-const migrations=await Promise.all(['0000_flaky_talisman.sql','0001_rare_wind_dancer.sql','0002_overconfident_franklin_storm.sql','0003_member_direct_sign_in.sql','0004_campus_facilities.sql'].map(file=>readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')));
+const migrations=await Promise.all(['0000_flaky_talisman.sql','0001_rare_wind_dancer.sql','0002_overconfident_franklin_storm.sql','0003_member_direct_sign_in.sql','0004_campus_facilities.sql','0005_bind_qr_report.sql'].map(file=>readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')));
 const user=(email,id=email)=>({userId:id,email,displayName:'Test member',fullName:'Test member'});
 const get=query=>campus.GET(new Request('https://campus.test/api/campuscare?'+query));
 const accessGet=(op='status')=>access.GET(new Request('https://campus.test/api/access?op='+op));
@@ -837,7 +837,7 @@ test('room creation rejects concurrent duplicates and keeps existing QR IDs',asy
 test('the facility migration registers existing floors without replacing rooms or QR IDs',()=>{
  const legacy=new DatabaseSync(':memory:');
  try{
-  for(const migration of migrations.slice(0,-1))legacy.exec(migration);
+  for(const migration of migrations.slice(0,4))legacy.exec(migration);
   legacy.prepare('INSERT INTO organisations(id,name,type,creator,created_at) VALUES(?,?,?,?,?)').run(PILOT_ORG_ID,'BMSIT','College','fixture',now);
   legacy.prepare('INSERT INTO sites(id,org_id,name) VALUES(?,?,?)').run('campus',PILOT_ORG_ID,'Campus');
   legacy.prepare('INSERT INTO buildings(id,org_id,site_id,name) VALUES(?,?,?,?)').run('bsn',PILOT_ORG_ID,'campus','BSN');
@@ -845,10 +845,71 @@ test('the facility migration registers existing floors without replacing rooms o
   room.run('room-g01',PILOT_ORG_ID,'bsn','Ground floor','G01');
   room.run('room-g02',PILOT_ORG_ID,'bsn','Ground floor','G02');
   room.run('room-601',PILOT_ORG_ID,'bsn','6th floor','601');
-  legacy.exec(migrations.at(-1));
+  legacy.exec(migrations[4]);
+  legacy.exec(migrations[5]);
   assert.deepEqual(legacy.prepare('SELECT name FROM floors ORDER BY name').all().map(row=>row.name),['6th floor','Ground floor']);
   assert.deepEqual(legacy.prepare('SELECT id FROM locations ORDER BY id').all().map(row=>row.id),['room-601','room-g01','room-g02']);
  }finally{
   legacy.close();
  }
+});
+
+test('a room QR requires a fresh fix inside the building without a campus boundary or floor check',async()=>{
+ await reportAsStudent();
+ const startQr=position=>post('start_report',{orgId:PILOT_ORG_ID,qrLocationId:'upper-room',position});
+ // About 36 m from the centre, outside the 25 m building but inside the 100 m campus.
+ const elsewhere=reportPosition({latitude:13.00032,accuracy:25});
+ const rejected=await startQr(elsewhere);
+ assert.equal(rejected.status,422);
+ assert.match((await rejected.json()).error,/outside .*Go inside the building/);
+ assert.equal((await startQr(reportPosition({timestamp:now-30_001}))).status,422);
+ assert.equal((await startQr(reportPosition({accuracy:60}))).status,422);
+ assert.equal(row('SELECT COUNT(*) n FROM report_sessions').n,0);
+
+ // The point is inside the building, even though the accuracy circle extends beyond it.
+ // QR reporting uses the building independently of the mapped site circle.
+ const inside=reportPosition({latitude:13.00018,accuracy:25});
+ database.prepare('UPDATE sites SET radius=15 WHERE id=?').run('mapped');
+ const opened=await startQr(inside);
+ assert.equal(opened.status,200);
+ const {sessionId}=await opened.json();
+ assert.equal(row('SELECT qr_location_id FROM report_sessions WHERE id=?',sessionId).qr_location_id,'upper-room');
+ assert.equal((await captureReport(sessionId,{locationId:'room-mapped',position:inside})).status,400);
+ assert.equal((await captureReport(sessionId,{locationId:'upper-room',position:elsewhere})).status,422);
+ assert.equal(storedPhotos.size,0);
+ assert.equal((await captureReport(sessionId,{locationId:'upper-room',position:inside})).status,200);
+ assert.equal((await submitReport(sessionId)).status,400);
+
+ const submitted=await submitReport(sessionId,{locationId:'upper-room'});
+ assert.equal(submitted.status,200);
+ const {id}=await submitted.json();
+ assert.equal(row('SELECT location_id FROM complaints WHERE id=?',id).location_id,'upper-room');
+});
+
+test('manual selection cannot use an overlapping accuracy circle to report from outside a building',async()=>{
+ await reportAsStudent();
+ const {sessionId}=await startReport();
+ const outside=reportPosition({latitude:13.00032,accuracy:25});
+ assert.equal((await captureReport(sessionId,{position:outside})).status,422);
+ assert.equal(storedPhotos.size,0);
+});
+
+test('a QR report still needs building mapping, reporting enabled, and access to the room',async()=>{
+ await reportAsStudent();
+ const startQr=()=>post('start_report',{orgId:PILOT_ORG_ID,qrLocationId:'room-mapped',position:reportPosition()});
+ database.prepare('UPDATE buildings SET latitude=NULL,longitude=NULL WHERE id=?').run('building-mapped');
+ assert.equal((await startQr()).status,422);
+ database.prepare('UPDATE buildings SET latitude=13,longitude=77 WHERE id=?').run('building-mapped');
+ database.prepare('UPDATE sites SET enabled=0 WHERE id=?').run('mapped');
+ assert.equal((await startQr()).status,422);
+ database.prepare('UPDATE sites SET enabled=1 WHERE id=?').run('mapped');
+ database.prepare('UPDATE locations SET faculty_only=1 WHERE id=?').run('room-mapped');
+ assert.equal((await startQr()).status,404);
+ database.prepare('UPDATE locations SET faculty_only=0 WHERE id=?').run('room-mapped');
+ const opened=await startQr();
+ assert.equal(opened.status,200);
+ const {sessionId}=await opened.json();
+ assert.equal((await captureReport(sessionId)).status,200);
+ database.prepare('UPDATE buildings SET latitude=14 WHERE id=?').run('building-mapped');
+ assert.equal((await submitReport(sessionId)).status,422);
 });

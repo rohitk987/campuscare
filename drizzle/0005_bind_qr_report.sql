@@ -1,0 +1,1 @@
+ALTER TABLE `report_sessions` ADD `qr_location_id` text;

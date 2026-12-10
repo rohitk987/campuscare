@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {all,one,stmt,db,bucket,uid,identity,membership,initialisePilot,admin,adminHierarchy,isMainAdmin,siteAccess,ticketAccess,mutateRequest,safeError,HttpError,insert} from '@/lib/server';
-import {categories,checkPosition,buildingCandidates,withinScope,transition} from '@/lib/domain';
+import {categories,checkPosition,checkBuildingPosition,buildingCandidates,withinScope,transition} from '@/lib/domain';
 import {PILOT_ORG_ID,PILOT_ORG_NAME,PILOT_DOMAINS,PILOT_ACCESS_MESSAGE,isPilotEmail,normaliseEmail} from '@/lib/pilot';
 import {facilityKinds} from '@/lib/facilities';
 import {visibleComplaints} from '@/lib/complaints';
@@ -9,8 +9,8 @@ import {analyseWorkspace,ticketInsight,workspaceInsights} from '@/lib/insights';
 import type {CampusUser} from '@/lib/account';
 import type {Building,Complaint,DetailEvent,Floor,Location,Member,Notification,Organisation,Site} from '@/lib/models';
 import type {Position} from '@/lib/domain';
-type ReportLocation=Location&{site_id:string;latitude:number|null;longitude:number|null;radius:number};
-type ReportSessionRow={id:string;site_id:string;consumed:number;expires_at:number;image_key:string|null;location_id:string|null;latitude:number|null;longitude:number|null;accuracy:number|null;captured_at:number|null;received_at:number|null};
+type ReportLocation=Location&{site_id:string;building:string;latitude:number|null;longitude:number|null;radius:number};
+type ReportSessionRow={id:string;site_id:string;consumed:number;expires_at:number;image_key:string|null;location_id:string|null;qr_location_id:string|null;latitude:number|null;longitude:number|null;accuracy:number|null;captured_at:number|null;received_at:number|null};
 type EvidenceRow={latitude:number|null;longitude:number|null;accuracy:number|null;captured_at:number|null;received_at:number|null;image_key?:string|null;available?:boolean};
 export const dynamic='force-dynamic';
 const text=z.string().trim().min(1).max(200),id=text,position=z.object({latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),accuracy:z.number().positive(),timestamp:z.number()});
@@ -18,7 +18,30 @@ const json=(value:unknown)=>Response.json(value,{headers:{'Cache-Control':'no-st
 function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S>{const result=schema.safeParse(value);if(!result.success)throw new HttpError(400,result.error.issues.map(issue=>issue.path.join('.')+': '+issue.message).join('; '));return result.data;}
 async function siteFor(orgId:string,siteId:string,member:Member){siteAccess(member,siteId);const site=await one<Site>('SELECT * FROM sites WHERE id=? AND org_id=?',siteId,orgId);if(!site)throw new HttpError(404,'Site not found.');return site;}
 async function locationFor(orgId:string,locationId:string,siteId?:string){const location=await one<ReportLocation>('SELECT l.*,b.site_id,b.latitude,b.longitude,b.radius,b.name building FROM locations l JOIN buildings b ON b.id=l.building_id AND b.org_id=l.org_id WHERE l.id=? AND l.org_id=?',locationId,orgId);if(!location||siteId&&location.site_id!==siteId)throw new HttpError(400,'Select a valid room or area within this site.');return location;}
-async function check(orgId:string,member:Member,siteId:string,p:Position){const site=await siteFor(orgId,siteId,member);const org=await one<Pick<Organisation,'max_accuracy'>>('SELECT max_accuracy FROM organisations WHERE id=?',orgId);if(!org)throw new HttpError(404,'Organisation not found.');try{checkPosition(p,site,org.max_accuracy);}catch(e){throw new HttpError(422,(e as Error).message);}const buildings=await all<Building>('SELECT * FROM buildings WHERE org_id=? AND site_id=?',orgId,siteId);return buildingCandidates(p,buildings);}
+async function reportAccuracy(orgId:string){
+ const org=await one<Pick<Organisation,'max_accuracy'>>('SELECT max_accuracy FROM organisations WHERE id=?',orgId);
+ if(!org)throw new HttpError(404,'Organisation not found.');
+ return org.max_accuracy;
+}
+async function checkSite(orgId:string,member:Member,siteId:string,p:Position){
+ const site=await siteFor(orgId,siteId,member),maxAccuracy=await reportAccuracy(orgId);
+ try{checkPosition(p,site,maxAccuracy);}catch(e){throw new HttpError(422,(e as Error).message);}
+ const buildings=await all<Building>('SELECT * FROM buildings WHERE org_id=? AND site_id=?',orgId,siteId);
+ return buildingCandidates(p,buildings);
+}
+function requireLocationAccess(location:ReportLocation,member:Member){
+ if(location.faculty_only&&!member.faculty)throw new HttpError(404,'Location unavailable.');
+}
+function requireQrRoom(session:ReportSessionRow,locationId:string){
+ if(session.qr_location_id&&session.qr_location_id!==locationId)throw new HttpError(400,'This report is linked to the room on the scanned QR code.');
+}
+function checkReportBuilding(p:Position,site:Site,location:ReportLocation,maxAccuracy:number,fromQr:boolean,now=Date.now()){
+ if(!site.enabled)throw new HttpError(422,'Reporting is disabled at this site.');
+ try{
+  if(!fromQr)checkPosition(p,site,maxAccuracy,now);
+  checkBuildingPosition(p,location,location.building,maxAccuracy,now);
+ }catch(e){throw new HttpError(422,(e as Error).message);}
+}
 /** The sites, buildings and complaints this member may see, authorised before reading. */
 async function scoped(orgId:string,member:Member,user:CampusUser){
  const sites=(await all<Site>('SELECT * FROM sites WHERE org_id=?',orgId)).filter(s=>withinScope(member,s.id));const siteIds=new Set(sites.map(s=>s.id));
@@ -77,7 +100,13 @@ export async function POST(request:Request){try{
   const length=Number(request.headers.get('content-length')||0);if(length>6*1024*1024)throw new HttpError(413,'Photo must be smaller than 5 MB.');
   const form=await request.formData();const orgId=String(form.get('orgId')||''),sessionId=String(form.get('sessionId')||''),locationId=String(form.get('locationId')||'');const {member}=await membership(orgId);
   const s=await one<ReportSessionRow>('SELECT * FROM report_sessions WHERE id=? AND org_id=? AND user_id=?',sessionId,orgId,user.userId);if(!s||s.consumed||s.expires_at<Date.now())throw new HttpError(409,'Your reporting session expired. Start a new report.');
-  let raw;try{raw=JSON.parse(String(form.get('position')));}catch{throw new HttpError(400,'Invalid location data.');}const p=parse(position,raw),candidates=await check(orgId,member,s.site_id,p);const l=await locationFor(orgId,locationId,s.site_id);if(l.faculty_only&&!member.faculty)throw new HttpError(404,'Location unavailable.');if(!candidates.some(b=>b.id===l.building_id))throw new HttpError(422,'This photo location does not support the selected building. Recheck your location.');
+  const site=await siteFor(orgId,s.site_id,member);
+  requireQrRoom(s,locationId);
+  const l=await locationFor(orgId,locationId,s.site_id);
+  requireLocationAccess(l,member);
+  let raw;try{raw=JSON.parse(String(form.get('position')));}catch{throw new HttpError(400,'Invalid location data.');}
+  const p=parse(position,raw);
+  checkReportBuilding(p,site,l,await reportAccuracy(orgId),!!s.qr_location_id);
   const file=form.get('photo');if(!(file instanceof File)||file.size<100||file.size>5*1024*1024)throw new HttpError(400,'Capture a JPEG photo smaller than 5 MB.');const bytes=new Uint8Array(await file.arrayBuffer());if(bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)throw new HttpError(400,'The captured photo is not a valid JPEG.');
   // The browser's 64-bit dHash is advisory evidence for duplicate and reuse checks; anything malformed is dropped.
   const photoHash=String(form.get('photoHash')||''),hash=isPhotoHash(photoHash)?photoHash:null;
@@ -214,21 +243,52 @@ export async function POST(request:Request){try{
   await stmt('UPDATE members SET role=?,site_scope=?,active=?,direct_sign_in=?,faculty=? WHERE id=? AND org_id=?',d.role,d.site_scope,d.active?1:0,directSignIn,d.faculty===undefined?(m.faculty??0):Number(d.faculty),m.id,orgId).run();return json({ok:true});
  }
  if(action==='start_report'){
-  const d=parse(z.object({siteId:id,position}),data);const candidates=await check(orgId,member,d.siteId,d.position);if(!candidates.length)throw new HttpError(422,'No mapped building or zone matches this reading. Ask your administrator to check the site map.');const now=Date.now();const recent=await one<{n:number}>('SELECT COUNT(*) n FROM report_sessions WHERE user_id=? AND org_id=? AND created_at>?',user.userId,orgId,now-3600000);if((recent?.n??0)>=30)throw new HttpError(429,'Too many reporting attempts. Please try again later.');const sessionId=uid();await insert('report_sessions',{id:sessionId,org_id:orgId,user_id:user.userId,site_id:d.siteId,created_at:now,expires_at:now+15*60000}).run();return json({sessionId,candidates,accuracy:d.position.accuracy});
+  const d=parse(z.union([
+   z.object({qrLocationId:id,siteId:z.undefined(),position}),
+   z.object({siteId:id,qrLocationId:z.undefined(),position}),
+  ]),data);
+  let siteId:string;
+  let candidates:ReturnType<typeof buildingCandidates<Building>>=[];
+  if(d.qrLocationId!==undefined){
+   const location=await locationFor(orgId,d.qrLocationId);
+   const site=await siteFor(orgId,location.site_id,member);
+   requireLocationAccess(location,member);
+   checkReportBuilding(d.position,site,location,await reportAccuracy(orgId),true);
+   siteId=site.id;
+  }else{
+   siteId=d.siteId;
+   candidates=await checkSite(orgId,member,siteId,d.position);
+   if(!candidates.length)throw new HttpError(422,'No mapped building or zone matches this reading. Ask your administrator to check the site map.');
+  }
+  const now=Date.now();
+  const recent=await one<{n:number}>('SELECT COUNT(*) n FROM report_sessions WHERE user_id=? AND org_id=? AND created_at>?',user.userId,orgId,now-3600000);
+  if((recent?.n??0)>=30)throw new HttpError(429,'Too many reporting attempts. Please try again later.');
+  const sessionId=uid();
+  await insert('report_sessions',{id:sessionId,org_id:orgId,user_id:user.userId,site_id:siteId,qr_location_id:d.qrLocationId??null,created_at:now,expires_at:now+15*60000}).run();
+  return json({sessionId,candidates,accuracy:d.position.accuracy});
  }
  if(action==='submit'){
   const d=parse(z.object({sessionId:id,locationId:id,title:z.string().trim().min(8).max(160),description:z.string().trim().min(15).max(3000),item:text,category:z.enum(categories as [string,...string[]]),visibility:z.enum(['private','shared'])}),data);
   const previous=await one<{id:string}>('SELECT id FROM complaints WHERE org_id=? AND session_id=? AND reporter_id=?',orgId,d.sessionId,user.userId);if(previous){await ticketAccess(orgId,previous.id);return json({id:previous.id});}
-  const s=await one<ReportSessionRow>('SELECT * FROM report_sessions WHERE id=? AND org_id=? AND user_id=?',d.sessionId,orgId,user.userId),now=Date.now();if(!s||s.consumed||s.expires_at<now)throw new HttpError(409,'Your reporting session expired. Start again.');siteAccess(member,s.site_id);if(!s.image_key||s.received_at===null||s.captured_at===null||now-s.received_at>120000||now-s.captured_at>150000)throw new HttpError(422,'A fresh geotagged photo is required. Please capture the photo again.');if(s.location_id!==d.locationId)throw new HttpError(400,'The photo belongs to a different location. Recapture it for the selected room.');
-  const l=await locationFor(orgId,d.locationId,s.site_id),site=await siteFor(orgId,s.site_id,member),org=await one<Organisation>('SELECT * FROM organisations WHERE id=?',orgId);if(!org)throw new HttpError(404,'Organisation not found.');if(l.faculty_only&&!member.faculty)throw new HttpError(404,'Location unavailable.');if(s.latitude===null||s.longitude===null||s.accuracy===null)throw new HttpError(422,'Location evidence is incomplete. Please capture the photo again.');
-  try{checkPosition({latitude:s.latitude,longitude:s.longitude,accuracy:s.accuracy,timestamp:now},site,org.max_accuracy,now);}catch(e){throw new HttpError(422,(e as Error).message);}if(!buildingCandidates({latitude:s.latitude,longitude:s.longitude,accuracy:s.accuracy,timestamp:now},[l]).length)throw new HttpError(422,'The building map has changed. Please capture fresh evidence.');
+  const s=await one<ReportSessionRow>('SELECT * FROM report_sessions WHERE id=? AND org_id=? AND user_id=?',d.sessionId,orgId,user.userId),now=Date.now();
+  if(!s||s.consumed||s.expires_at<now)throw new HttpError(409,'Your reporting session expired. Start again.');
+  const site=await siteFor(orgId,s.site_id,member);
+  requireQrRoom(s,d.locationId);
+  if(!s.image_key||s.received_at===null||s.captured_at===null||now-s.received_at>120000||now-s.captured_at>150000)throw new HttpError(422,'A fresh geotagged photo is required. Please capture the photo again.');
+  if(s.location_id!==d.locationId)throw new HttpError(400,'The photo belongs to a different location. Recapture it for the selected room.');
+  const l=await locationFor(orgId,d.locationId,s.site_id);
+  requireLocationAccess(l,member);
+  const org=await one<Organisation>('SELECT * FROM organisations WHERE id=?',orgId);
+  if(!org)throw new HttpError(404,'Organisation not found.');
+  if(s.latitude===null||s.longitude===null||s.accuracy===null)throw new HttpError(422,'Location evidence is incomplete. Please capture the photo again.');
+  checkReportBuilding({latitude:s.latitude,longitude:s.longitude,accuracy:s.accuracy,timestamp:now},site,l,org.max_accuracy,!!s.qr_location_id,now);
   const tid=uid(),eventId=uid(),ticketNo='CC-'+tid.slice(0,6).toUpperCase(),visibility=l.private||l.faculty_only||org.type==='School'?'private':d.visibility;
   const results=await db().batch([
    stmt(`INSERT INTO complaints (id,org_id,site_id,location_id,reporter_id,reporter_name,ticket_no,title,description,item,category,visibility,session_id,created_at,updated_at,last_event_id)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,CASE WHEN l.private=1 OR l.faculty_only=1 THEN 'private' ELSE ? END,?,?,?,?
     FROM report_sessions r JOIN locations l ON l.id=r.location_id AND l.org_id=r.org_id
     JOIN members m ON m.id=? AND m.org_id=r.org_id AND m.active=1
-    WHERE r.id=? AND r.org_id=? AND r.user_id=? AND r.consumed=0 AND r.expires_at>? AND r.image_key=? AND l.id=?
+    WHERE r.id=? AND r.org_id=? AND r.user_id=? AND r.consumed=0 AND r.expires_at>? AND r.image_key=? AND l.id=? AND (r.qr_location_id IS NULL OR r.qr_location_id=l.id)
     AND (l.faculty_only=0 OR m.faculty=1)`,tid,orgId,s.site_id,d.locationId,user.userId,member.name,ticketNo,d.title,d.description,d.item,d.category,visibility,d.sessionId,now,now,eventId,member.id,d.sessionId,orgId,user.userId,now,s.image_key,d.locationId),
    stmt('UPDATE report_sessions SET consumed=1 WHERE id=? AND org_id=? AND EXISTS (SELECT 1 FROM complaints WHERE id=? AND session_id=?)',d.sessionId,orgId,tid,d.sessionId),
    stmt('INSERT INTO events (id,org_id,complaint_id,actor,action,note,created_at) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM complaints WHERE id=?)',eventId,orgId,tid,member.name,'submitted','Report submitted with location-assisted photo evidence. Awaiting staff verification.',now,tid)
