@@ -44,6 +44,17 @@ export async function initialisePilot(user:Awaited<ReturnType<typeof identity>>)
  return membership(PILOT_ORG_ID);
 }
 export function admin(member:Member){if(member.role!=='admin')throw new HttpError(403,'An organisation administrator is required.');}
+/** The main administrator is the member whose email is BMSIT_ADMIN_EMAIL; it comes from the server, never from a request. */
+export function isMainAdmin(member:{email:string}){const main=normaliseEmail(env.BMSIT_ADMIN_EMAIL||'');return !!main&&normaliseEmail(member.email)===main;}
+/**
+ * Only the main administrator appoints, changes or removes administrators; other administrators manage verifiers,
+ * maintenance workers and reporters. Nobody can change the main administrator's membership.
+ * `target` is the member being changed (none when inviting); `role` is the role they would have afterwards.
+ */
+export function adminHierarchy(actor:Member,target:{email:string;role:string}|null,role?:string){
+ if(target&&isMainAdmin(target))throw new HttpError(403,'The main administrator’s access can’t be changed.');
+ if((target?.role==='admin'||role==='admin')&&!isMainAdmin(actor))throw new HttpError(403,'Only the main administrator can appoint, change or remove administrators.');
+}
 export function siteAccess(member:Member,siteId:string){if(!withinScope(member,siteId))throw new HttpError(403,'This site is not in your assigned access scope.');}
 export function mutateRequest(request:Request){const origin=request.headers.get('origin'),host=new URL(request.url).host;if(origin&&new URL(origin).host!==host)throw new HttpError(403,'Cross-site requests are not allowed.');if(request.headers.get('x-campuscare-request')!=='1')throw new HttpError(403,'Invalid request.');}
 export function safeError(error:unknown){if(error instanceof HttpError)return Response.json({error:error.message,...(error.code?{code:error.code}:{})},{status:error.status,headers:{'Cache-Control':'no-store'}});console.error('CampusCare request failed',error instanceof Error?error.message:'Unknown error');return Response.json({error:'We could not complete this request. Your changes were not confirmed; please retry.'},{status:500});}

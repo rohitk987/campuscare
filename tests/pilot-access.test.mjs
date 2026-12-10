@@ -268,6 +268,79 @@ test('administrators can change a member role, switch a deactivated member back 
  assert.equal((await post('update_member',{orgId:PILOT_ORG_ID,memberId:other,role:'admin',site_scope:'*',active:true})).status,403);
  assert.equal(row('SELECT role FROM members WHERE id=?',other).role,'reporter');
 });
+test('only the main administrator appoints, changes or removes administrators, and nobody changes the main administrator',async()=>{
+ await signIn(ADMIN);const mainCookie=cookie,mainId=row('SELECT id FROM members WHERE email=?',ADMIN).id;
+ for(const [name,email,role] of [['Department admin','dept.admin@bmsit.in','admin'],['Other admin','other.admin@bmsit.in','admin'],['Verifier','verifier@bmsit.in','verifier']])
+  assert.equal((await post('invite_member',{orgId:PILOT_ORG_ID,name,email,role,site_scope:'*'})).status,200);
+ const id=email=>row('SELECT id FROM members WHERE email=?',email).id,saved=email=>({...row('SELECT role,active FROM members WHERE email=?',email)});
+ const mainView=await (await get(`op=workspace&org=${PILOT_ORG_ID}`)).json();
+ assert.equal(mainView.member.main,true);assert.deepEqual(mainView.members.filter(m=>m.main).map(m=>m.email),[ADMIN]);
+ await signIn('dept.admin@bmsit.in');
+ assert.equal((await (await get(`op=workspace&org=${PILOT_ORG_ID}`)).json()).member.main,false);
+ // Roles below administrator: a department administrator manages them.
+ assert.equal((await post('invite_member',{orgId:PILOT_ORG_ID,name:'Technician',email:'tech.two@bmsit.in',role:'technician',site_scope:'*'})).status,200);
+ assert.equal((await post('update_member',{orgId:PILOT_ORG_ID,memberId:id('verifier@bmsit.in'),role:'technician',site_scope:'*',active:true})).status,200);
+ assert.equal((await post('deactivate_member',{orgId:PILOT_ORG_ID,memberId:id('verifier@bmsit.in')})).status,200);
+ // Administrators, and the main administrator above all, are out of their reach.
+ const refused=async(response,pattern)=>{assert.equal(response.status,403);assert.match((await response.json()).error,pattern);};
+ await refused(await post('invite_member',{orgId:PILOT_ORG_ID,name:'New admin',email:'new.admin@bmsit.in',role:'admin',site_scope:'*'}),/Only the main administrator/);
+ await refused(await post('update_member',{orgId:PILOT_ORG_ID,memberId:id('tech.two@bmsit.in'),role:'admin',site_scope:'*',active:true}),/Only the main administrator/);
+ await refused(await post('update_member',{orgId:PILOT_ORG_ID,memberId:id('other.admin@bmsit.in'),role:'reporter',site_scope:'*',active:true}),/Only the main administrator/);
+ await refused(await post('deactivate_member',{orgId:PILOT_ORG_ID,memberId:id('other.admin@bmsit.in')}),/Only the main administrator/);
+ await refused(await post('update_member',{orgId:PILOT_ORG_ID,memberId:mainId,role:'reporter',site_scope:'*',active:true}),/main administrator’s access/);
+ await refused(await post('deactivate_member',{orgId:PILOT_ORG_ID,memberId:mainId}),/main administrator’s access/);
+ assert.deepEqual([saved('other.admin@bmsit.in'),saved(ADMIN),saved('tech.two@bmsit.in'),saved('verifier@bmsit.in')],[{role:'admin',active:1},{role:'admin',active:1},{role:'technician',active:1},{role:'technician',active:0}]);
+ assert.equal(row('SELECT COUNT(*) n FROM members WHERE email=?','new.admin@bmsit.in').n,0);
+ // The main administrator can change other administrators, but not their own membership.
+ cookie=mainCookie;visitor=user(ADMIN);
+ assert.equal((await post('update_member',{orgId:PILOT_ORG_ID,memberId:id('other.admin@bmsit.in'),role:'verifier',site_scope:'*',active:true})).status,200);
+ assert.equal((await post('deactivate_member',{orgId:PILOT_ORG_ID,memberId:id('dept.admin@bmsit.in')})).status,200);
+ assert.equal((await post('update_member',{orgId:PILOT_ORG_ID,memberId:id('dept.admin@bmsit.in'),role:'admin',site_scope:'*',active:true})).status,200);
+ assert.equal((await post('update_member',{orgId:PILOT_ORG_ID,memberId:mainId,role:'reporter',site_scope:'*',active:true})).status,400);
+ assert.deepEqual([saved('other.admin@bmsit.in'),saved('dept.admin@bmsit.in'),saved(ADMIN)],[{role:'verifier',active:1},{role:'admin',active:1},{role:'admin',active:1}]);
+});
+test('another administrator can’t change the main administrator’s student record or end their batch, so their access stays theirs',async()=>{
+ approve(ADMIN,{usn:'1BY24BS030'});
+ await signIn(ADMIN);const mainCookie=cookie;
+ assert.equal((await post('invite_member',{orgId:PILOT_ORG_ID,name:'Department admin',email:'dept.admin@bmsit.in',role:'admin',site_scope:'*'})).status,200);
+ await signIn('dept.admin@bmsit.in');
+ const record={name:'Changed name',email:ADMIN,usn:'1BY24BS030',cohortId:'current-batch',status:'withdrawn'};
+ for(const email of [ADMIN,ADMIN.toUpperCase()]){const refused=await accessPost('save_student',{...record,email});assert.equal(refused.status,403);assert.match((await refused.json()).error,/Only the main admin can change the main admin’s student record/);}
+ assert.equal((await accessPost('save_student',{...record,email:'student@bmsit.in',usn:'1BY24BS031',status:'active'})).status,200,'other students stay theirs to manage');
+ // An import that would change the main administrator's record reports that line and imports nothing; an unchanged row is fine.
+ const changing=rosterRows('first@bmsit.in,First Student,1BY24BS040,,',`${ADMIN},Test student,1BY24BS030,,withdrawn`);
+ const checked=await (await accessPost('import_students',{rows:changing,cohortId:'current-batch'})).json();
+ assert.deepEqual(checked.problems,[{line:3,message:'Only the main admin can change the main admin’s student record. Remove this row, or ask the main admin to import it.'}]);
+ assert.equal((await accessPost('import_students',{rows:changing,cohortId:'current-batch',commit:true})).status,400);
+ const unchanged=rosterRows('first@bmsit.in,First Student,1BY24BS040,,',`${ADMIN},Test student,1BY24BS030,,`);
+ const imported=await (await accessPost('import_students',{rows:unchanged,cohortId:'current-batch',commit:true})).json();
+ assert.equal(imported.imported,true);assert.deepEqual(imported.summary,{rows:2,create:1,update:0,unchanged:1,reactivate:0});
+ // Switching off or ending the main administrator's batch would end their access; changes that keep it are fine.
+ const batch={id:'current-batch',name:'Synthetic current batch',admissionYear:2024,startsAt:now-1000,endsAt:now+86400000,active:true};
+ for(const change of [{active:false},{endsAt:now},{startsAt:now+1000,endsAt:now+2000}]){const refused=await accessPost('save_cohort',{...batch,...change});assert.equal(refused.status,403);assert.match((await refused.json()).error,/would end the main admin’s access/);}
+ assert.equal(row('SELECT active FROM cohorts WHERE id=?','current-batch').active,1);
+ assert.equal((await accessPost('save_cohort',{...batch,endsAt:now+2*86400000})).status,200);
+ assert.equal((await accessPost('save_cohort',{name:'2025–2029',admissionYear:2025,startsAt:now-1000,endsAt:now+1000,active:true})).status,200);
+ const other=row('SELECT id FROM cohorts WHERE name=?','2025–2029').id;
+ assert.equal((await accessPost('save_cohort',{id:other,name:'2025–2029',admissionYear:2025,startsAt:now-1000,endsAt:now+1000,active:false})).status,200,'other batches can be switched off');
+ assert.deepEqual({...row('SELECT name,status FROM student_records WHERE email=?',ADMIN)},{name:'Test student',status:'active'});
+ // The main administrator still signs in, and can change their own record.
+ cookie=mainCookie;visitor=user(ADMIN);
+ assert.equal((await get(`op=workspace&org=${PILOT_ORG_ID}`)).status,200);
+ assert.equal((await accessPost('save_student',{...record,name:'Main admin',status:'active'})).status,200);
+ assert.equal(row('SELECT name FROM student_records WHERE email=?',ADMIN).name,'Main admin');
+});
+test('adding a building or a room returns its id, so a room can be added and its QR code printed straight away',async()=>{
+ await signIn(ADMIN);
+ assert.equal((await post('save_site',{orgId:PILOT_ORG_ID,name:'Campus',latitude:13.1335,longitude:77.5672,radius:300,enabled:true})).status,200);
+ const siteId=row('SELECT id FROM sites WHERE org_id=?',PILOT_ORG_ID).id;
+ const saved=await post('save_building',{orgId:PILOT_ORG_ID,siteId,name:'BSN Block',latitude:13.1336,longitude:77.5671,radius:50});assert.equal(saved.status,200);
+ const buildingId=row('SELECT id FROM buildings WHERE org_id=?',PILOT_ORG_ID).id;assert.equal((await saved.json()).id,buildingId);
+ const renamed=await post('save_building',{orgId:PILOT_ORG_ID,siteId,id:buildingId,name:'BSN Block',latitude:13.13397,longitude:77.56806,radius:50});
+ assert.equal((await renamed.json()).id,buildingId,'an edit returns the same id');assert.equal(row('SELECT COUNT(*) n FROM buildings').n,1);
+ const added=await post('add_location',{orgId:PILOT_ORG_ID,buildingId,floor:'3rd floor',name:'301',private:false});assert.equal(added.status,200);
+ const body=await added.json();assert.deepEqual({...row('SELECT building_id,floor,name FROM locations WHERE id=?',body.id)},{building_id:buildingId,floor:'3rd floor',name:'301'});
+});
 test('a reporter who is not on the student list signs in only when an administrator allows it',async()=>{
  await signIn(ADMIN);const adminCookie=cookie;
  assert.equal((await post('invite_member',{orgId:PILOT_ORG_ID,name:'Listed only',email:'listed@bmsit.in',role:'reporter',site_scope:'*'})).status,200);

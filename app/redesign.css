@@ -369,6 +369,23 @@ html[data-cc-fx] [data-cc-par] { translate: 0 calc(var(--cc-sy, 0) * .28px); }
 .qr-pick label { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border: 1px solid var(--color-rule-2); border-radius: 999px; cursor: pointer; }
 .qr-pick input { accent-color: var(--color-signal); }
 .qr-pick small { color: var(--color-ink-3); }
+/* Locations → Add rooms: survey a building floor by floor and print each room's QR code. */
+.room-survey { display: grid; gap: 16px; padding: 20px 22px 22px; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
+.room-survey-head { display: grid; gap: 4px; }
+.room-survey-head h2 { font-size: var(--text-xl); }
+.room-survey-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.room-survey-form > .field { flex: 1 1 190px; min-width: 0; }
+.room-survey-actions { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.room-survey-actions .switch-row { flex: 0 1 34rem; }
+.room-survey-added { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.room-survey-list { display: grid; justify-items: start; gap: 8px; }
+.room-survey-list h3 { font-size: var(--text-md); font-weight: 600; }
+.room-survey-list ul { width: 100%; margin: 0; padding: 0; border-top: 1px solid var(--color-rule); list-style: none; }
+.room-survey-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0; border-bottom: 1px solid var(--color-rule); font-size: var(--text-sm); }
+.room-survey-list li > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.room-survey-list li > [data-slot=button] { flex: none; }
+.room-survey-list li b { font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .room-survey { padding: 16px; } .room-survey-actions > [type=submit] { width: 100%; } }
 .qr-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
 /* A label is printed paper: black on white in either theme, with the light logo. */
 .qr-label { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0; padding: 16px 14px; border: 1.5px dashed #9a9a9a; border-radius: 12px; background: #fff; color: #111; text-align: center; }
