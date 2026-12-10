@@ -73,8 +73,8 @@ export async function assertEligibility(user:CampusUser){
  // The designated setup administrator and explicitly approved staff can manage the pilot.
  // A student record, when present, takes precedence even for a privileged member.
  if(email===normaliseEmail(env.BMSIT_ADMIN_EMAIL||'')||member&&['admin','verifier','technician'].includes(member.role))return;
- // A reporter who is not on the student list gets in only when an administrator chose that in Approve member or Change access.
- if(member&&member.role==='reporter'&&member.direct_sign_in)return;
+ // Reporters without a student record need direct sign-in permission or faculty approval.
+ if(member&&member.role==='reporter'&&(member.direct_sign_in||member.faculty))return;
  throw new HttpError(403,'Your email is not on the approved current-student list. Ask the BMSIT administrator to check your student record and batch.','ACCESS_DENIED');
 }
 export async function hasVerifiedSession(user:CampusUser){

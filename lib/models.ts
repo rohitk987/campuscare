@@ -25,6 +25,7 @@ export interface Member {
   direct_sign_in?: number;
   /** True for the main administrator (BMSIT_ADMIN_EMAIL), who alone appoints, changes or removes administrators. Set by the server. */
   main?: boolean;
+  faculty?: number;
 }
 
 export interface Site {
@@ -48,6 +49,12 @@ export interface Building {
   confident?: boolean;
 }
 
+export interface Floor {
+  id: string;
+  building_id: string;
+  name: string;
+}
+
 export interface Location {
   id: string;
   org_id: string;
@@ -55,6 +62,8 @@ export interface Location {
   floor: string;
   name: string;
   private: number;
+  kind?: string;
+  faculty_only?: number;
 }
 
 export interface Complaint {
@@ -113,6 +122,7 @@ export interface Workspace {
   sites: Site[];
   buildings: Building[];
   locations: Location[];
+  floors?: Floor[];
   tickets: Complaint[];
   members: Member[];
   member: Member;
@@ -127,9 +137,10 @@ export interface ApiError extends Error {
 }
 
 export interface AdminDialogConfig {
-  type: 'organisation' | 'site' | 'building' | 'location' | 'member';
+  type: 'organisation' | 'site' | 'building' | 'location' | 'floor' | 'member';
   record?: AdminDialogRecord;
   buildingId?: string;
+  floorId?: string;
 }
 
 export interface AdminDialogRecord {
@@ -142,11 +153,15 @@ export interface AdminDialogRecord {
   site_id?: string;
   floor?: string;
   private?: number;
+  building_id?: string;
+  kind?: string;
+  faculty_only?: number;
   email?: string;
   role?: string;
   site_scope?: string;
   active?: number;
   direct_sign_in?: number;
+  faculty?: number;
 }
 
 export interface AccessCohort {

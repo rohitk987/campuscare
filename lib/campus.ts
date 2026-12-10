@@ -1,11 +1,11 @@
 /**
- * The BMSIT campus buildings and their floors, fixed for the pilot: Locations → Add rooms offers only these.
+ * BMSIT building presets for Locations. Once created, their floors can be edited in the workspace.
  * Centres and radii come from the campus map (OpenStreetMap outlines, drafted on 8 Dec 2026). They are used only when
  * a building is first set up, and can be adjusted under Locations afterwards.
  * Floor counts include the ground floor, as the pilot's main admin gave them on 9 Dec 2026: BSN Block 6 (ground to 5th,
  * which matches Seminar Hall 510 in the college's newsletters), Lab Block 6, Academic Block 4, SJB Block 5, and the
  * hostel's A, B and C blocks 3, 4 and 5. SJB Block is placed at the Silver Jubilee wing beside the Academic Block on the
- * campus map. Change the counts here.
+ * campus map. These defaults apply to newly created buildings.
  */
 export type CampusBuilding={key:string;name:string;aliases:readonly string[];latitude:number;longitude:number;radius:number;floors:readonly string[]};
 

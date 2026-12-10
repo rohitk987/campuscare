@@ -6,14 +6,17 @@ import {build} from 'esbuild';
 // UI components are placeholders; the fixed buildings and floors, the duplicate check, setting up a building,
 // the saved requests and the print choices are real. The stand-in server keeps its own copy of the workspace,
 // and onAdded copies it into the panel, as a reload would.
-let hooks=[],cursor=0,dirty=false,tree,props,calls,failure,printed,reloads,server;
+let hooks=[],cursor=0,dirty=false,tree,props,calls,failure,printed,reloads,server,addedFloors;
 const harness={
  useState(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:typeof initial==='function'?initial():initial};return [hooks[index].value,next=>{hooks[index].value=typeof next==='function'?next(hooks[index].value):next;dirty=true;}];},
  async api(action,data){
   calls.push({action,data});if(failure&&failure.action===action)throw failure.error;
   const id=`new-${action==='save_building'?'building':'room'}-${calls.length}`;
   if(action==='save_building')server.buildings.push({id,org_id:'bmsit-pilot',site_id:data.siteId,name:data.name,latitude:data.latitude,longitude:data.longitude,radius:data.radius});
-  if(action==='add_location')server.locations.push(room(id,data.floor,data.name,data.buildingId,data.private?1:0));
+  if(action==='add_location'){
+   const floor=data.floor??server.floors.find(f=>f.id===data.floorId).name;
+   server.locations.push(room(id,floor,data.name,data.buildingId,data.private?1:0));
+  }
   return {ok:true,id};
  },
 };
@@ -46,15 +49,15 @@ async function submit(){find(node=>node.type==='form').props.onSubmit({preventDe
 function room(id,floor,name,building='bsn',secluded=0){return {id,org_id:'bmsit-pilot',building_id:building,floor,name,private:secluded};}
 const copy=value=>JSON.parse(JSON.stringify(value));
 const SITE={id:'campus',org_id:'bmsit-pilot',name:'BMSIT campus',latitude:13.13379,longitude:77.56803,radius:265,enabled:1};
-function open({buildings=[{id:'bsn',org_id:'bmsit-pilot',site_id:'campus',name:'BSN Block',latitude:13.134,longitude:77.568,radius:50}],locations=[],sites=[SITE]}={}){
- server={sites,buildings,locations};
- props={org:{id:'bmsit-pilot',name:'BMSIT'},workspace:copy(server),onAdded:async()=>{reloads++;props={...props,workspace:copy(server)};},onPrint:(building,rooms)=>printed.push({building,rooms})};
+function open({buildings=[{id:'bsn',org_id:'bmsit-pilot',site_id:'campus',name:'BSN Block',latitude:13.134,longitude:77.568,radius:50}],locations=[],sites=[SITE],floors=[]}={}){
+ server={sites,buildings,locations,floors};
+ props={org:{id:'bmsit-pilot',name:'BMSIT'},workspace:copy(server),onAdded:async()=>{reloads++;props={...props,workspace:copy(server)};},onPrint:(building,rooms)=>printed.push({building,rooms}),onAddFloor:buildingId=>addedFloors.push(buildingId)};
  render();
 }
 const floorsUpTo=top=>['Ground floor',...['1st','2nd','3rd','4th','5th','6th','7th'].slice(0,top).map(floor=>`${floor} floor`)];
-beforeEach(()=>{hooks=[];cursor=0;dirty=false;tree=null;calls=[];failure=null;printed=[];reloads=0;server=null;});
+beforeEach(()=>{hooks=[];cursor=0;dirty=false;tree=null;calls=[];failure=null;printed=[];addedFloors=[];reloads=0;server=null;});
 
-test('the campus buildings are fixed, each with its own floors, counted from the ground floor',()=>{
+test('campus presets use their own default floors counted from the ground floor',()=>{
  open();
  assert.deepEqual(options('Building'),['BSN Block','Lab Block (CV Raman Block)','Academic Block','SJB Block','Boys’ Hostel (A, B, C blocks)']);
  assert.deepEqual(options('Floor'),floorsUpTo(5));
@@ -103,7 +106,7 @@ test('a campus building that isn’t set up yet is added at its place on the cam
  assert.deepEqual(options('Floor'),floorsUpTo(3));assert.match(footnote(),/Academic Block isn’t set up yet/);assert.equal(heading(),'Academic Block, Ground floor: 0 rooms');
  await choose('Floor','2nd floor');await choose('Room number or name','Seminar Hall II');await submit();
  assert.deepEqual(calls,[
-  {action:'save_building',data:{orgId:'bmsit-pilot',siteId:'campus',name:'Academic Block',latitude:13.1334,longitude:77.56728,radius:65}},
+  {action:'save_building',data:{orgId:'bmsit-pilot',siteId:'campus',name:'Academic Block',latitude:13.1334,longitude:77.56728,radius:65,initialFloors:floorsUpTo(3)}},
   {action:'add_location',data:{orgId:'bmsit-pilot',buildingId:'new-building-1',floor:'2nd floor',name:'Seminar Hall II',private:false}},
  ]);
  assert.equal(reloads,1);assert.equal(footnote(),'','the building is set up now');assert.equal(heading(),'Academic Block, 2nd floor: 1 room');
@@ -112,8 +115,7 @@ test('a campus building that isn’t set up yet is added at its place on the cam
  await choose('Room number or name','Seminar Hall III');await submit();
  assert.deepEqual(calls.slice(2).map(call=>[call.action,call.data.buildingId]),[['add_location','new-building-1']]);
  assert.equal(server.buildings.length,2);
- // A site whose circle misses the building still takes it when it is the only one.
- assert.equal(siteForBuilding({sites:[far]},campus.CAMPUS_BUILDINGS[0]).id,'annexe');
+ assert.equal(siteForBuilding({sites:[far]},campus.CAMPUS_BUILDINGS[0]),undefined);
 });
 
 test('if the room fails after its building was set up, the panel reloads so the building isn’t added twice',async()=>{
@@ -160,4 +162,31 @@ test('a failed save shows the error, keeps the typed room and sets nothing up',a
  await choose('Room number or name','BSN 304');await submit();
  assert.equal(text(role('alert')),'Invalid building.');assert.equal(role('status'),null);
  assert.equal(field('Room number or name').props.value,'BSN 304');assert.equal(reloads,0);
+});
+
+test('a preset outside every boundary prompts for a site and is saved for mapping',async()=>{
+ const far={...SITE,id:'annexe',name:'Annexe',latitude:13.2,longitude:77.6,radius:100};
+ open({sites:[far],buildings:[]});
+ await choose('Room number or name','G01');await submit();
+ assert.deepEqual(calls,[]);
+ assert.equal(text(role('alert')),'Choose the site for this building.');
+ await choose('Site','annexe');await submit();
+ assert.deepEqual(calls[0],{action:'save_building',data:{
+  orgId:'bmsit-pilot',siteId:'annexe',name:'BSN Block',latitude:null,longitude:null,radius:50,initialFloors:floorsUpTo(5),
+ }});
+ assert.equal(calls[1].action,'add_location');
+});
+
+test('quick entry uses saved floors and can add a floor to a custom building',async()=>{
+ const custom={id:'extension',site_id:'campus',name:'Extended Academic Block'};
+ open({buildings:[custom],floors:[{id:'lobby',building_id:'extension',name:'Lobby'},{id:'sixth',building_id:'extension',name:'6th floor'}]});
+ await choose('Building','extension');
+ assert.deepEqual(options('Floor'),['6th floor','Lobby']);
+ await choose('Floor','6th floor');
+ await choose('Room number or name','Lecture 601');await submit();
+ assert.equal(calls[0].data.floorId,'sixth');
+ assert.equal(calls[0].data.buildingId,'extension');
+ assert.equal(heading(),'Extended Academic Block, 6th floor: 1 room');
+ button('Add floor').props.onClick();
+ assert.deepEqual(addedFloors,['extension']);
 });
