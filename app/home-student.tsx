@@ -3,6 +3,7 @@ import UrgentHelp from './urgent-help';
 import {useState} from 'react';
 import {ArrowRight,Bell,BookOpen,Camera,ChevronLeft,ChevronRight,CircleCheck,ListChecks,Map as MapIcon,Phone,ShieldAlert,UserRound} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
+import CampusModel from './campus-model';
 import HeroMap,{Contours} from './hero-map';
 import type {HeroPin} from './hero-map';
 import {categorySlot} from './ui';
@@ -92,6 +93,8 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
     <span className="home-tile-text">{tile.text}</span>
    </button>)}</div>
   </section>
+
+  <div className="home-section"><CampusModel/></div>
 
   <section className="home-section home-panels" aria-label="At a glance">
    <section className="home-panel" aria-labelledby="panel-mine">

@@ -622,14 +622,8 @@
 }
 @media (prefers-reduced-motion: reduce) { .clickable, .queue-item, .queue-go, .notification-item, .view-switch button, .lab-switch button, .todo-summary a, .todo-title, .insight-summary button, .bmsit-information a, .map-point .dot { transition: none; } }
 
-/* The public campus tour sits beside sign-in on wide screens. */
-.signin-jump { display: none; }
-.signin-campus { align-self: center; min-width: 0; }
-.signin-campus-info { margin-top: .6rem; font-size: var(--text-sm); }
-.signin-campus-info > summary { padding: .45rem 0; color: var(--color-ink-2); cursor: pointer; }
-.signin-campus-info > .bmsit-information { margin-top: .5rem; }
-.signin-main { scroll-margin-top: 1rem; }
-.campus-model { margin: 0; overflow: hidden; border-radius: 1.1rem; border: 1px solid var(--color-rule); background: var(--color-paper); }
+/* Interactive campus model on Home. */
+.campus-model { max-width: 60rem; margin: 0 auto; overflow: hidden; border-radius: 1.1rem; border: 1px solid var(--color-rule); background: var(--color-paper); }
 .campus-model-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem .8rem; padding: .8rem 1rem; }
 .campus-model-heading h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
 .campus-model-heading span { color: var(--color-ink-3); font-size: .8rem; }
@@ -650,12 +644,5 @@
 .campus-model figcaption { padding: .55rem .8rem; color: var(--color-ink-3); font-size: .72rem; }
 .campus-model figcaption a { text-decoration: underline; }
 @media (max-width: 55rem) {
- .signin-shell.has-campus-model { display: flex; flex-direction: column; gap: .95rem; }
- .has-campus-model .signin-top { order: -2; }
- .has-campus-model .signin-top .theme-toggle { margin-left: 0; flex-shrink: 0; }
- .has-campus-model .signin-top .theme-toggle.with-label > span { display: none; }
- .has-campus-model .signin-jump { display: inline-flex; align-items: center; margin-left: auto; padding: .4rem .25rem; }
- .has-campus-model .signin-campus { order: -1; width: 100%; }
- .has-campus-model .signin-main { width: 100%; }
  .campus-model-map-label { font-size: 19px; }
 }
