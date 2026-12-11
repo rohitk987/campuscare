@@ -229,6 +229,8 @@ html[data-cc-scrolled] .app-head-in { max-width: min(1256px, calc(100% - 24px));
 .home-panel ul { margin: 10px 0 0; padding: 0; list-style: none; }
 .home-panel li { border-top: 1px solid var(--color-rule); }
 .home-panel li button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.home-panel-building { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.home-panel-building > span:first-of-type { flex: 1; min-width: 0; }
 .home-panel li button:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .home-panel li button > i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .home-panel li button > span:not(.pill):not(.home-panel-time):not(.home-panel-word) { flex: 1; min-width: 0; }
@@ -251,17 +253,7 @@ html[data-cc-scrolled] .app-head-in { max-width: min(1256px, calc(100% - 24px));
 .home-alarm.is-compact { margin-bottom: 20px; padding: 18px 20px; }
 .home-alarm.is-compact .home-alarm-title { font-size: 20px; }
 
-/* ---------- Campus map, updates, help and profile ---------- */
-.map-page { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px; }
-.map-page-map { flex: 2 1 600px; min-width: 0; }
-.map-page-side { flex: 1 1 280px; min-width: 0; }
-.map-page-side > .home-card { margin-bottom: 24px; }
-.map-page-side h2 { margin: 0 0 8px; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
-.map-page-side ul { margin: 0 0 16px; padding: 0; border-top: 2px solid var(--color-frame); list-style: none; }
-.map-page-side li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-rule); }
-.map-page-side li > span:nth-of-type(1) { flex: 1; min-width: 0; }
-.map-page-side b { display: block; font-weight: 500; }
-.map-page-side small { display: block; font-size: 13px; color: var(--color-ink-3); }
+/* ---------- Updates, help and profile ---------- */
 .updates-list { margin: 0; padding: 0; border-top: 2px solid var(--color-frame); list-style: none; }
 .updates-list li { border-bottom: 1px solid var(--color-rule); }
 .updates-list button { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; width: 100%; padding: 18px 4px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
