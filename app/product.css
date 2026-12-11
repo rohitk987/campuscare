@@ -621,3 +621,41 @@
   .complaints-table [data-slot=table-cell]:nth-child(5) { grid-row: 4; }
 }
 @media (prefers-reduced-motion: reduce) { .clickable, .queue-item, .queue-go, .notification-item, .view-switch button, .lab-switch button, .todo-summary a, .todo-title, .insight-summary button, .bmsit-information a, .map-point .dot { transition: none; } }
+
+/* The public campus tour sits beside sign-in on wide screens. */
+.signin-jump { display: none; }
+.signin-campus { align-self: center; min-width: 0; }
+.signin-campus-info { margin-top: .6rem; font-size: var(--text-sm); }
+.signin-campus-info > summary { padding: .45rem 0; color: var(--color-ink-2); cursor: pointer; }
+.signin-campus-info > .bmsit-information { margin-top: .5rem; }
+.signin-main { scroll-margin-top: 1rem; }
+.campus-model { margin: 0; overflow: hidden; border-radius: 1.1rem; border: 1px solid var(--color-rule); background: var(--color-paper); }
+.campus-model-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem .8rem; padding: .8rem 1rem; }
+.campus-model-heading h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
+.campus-model-heading span { color: var(--color-ink-3); font-size: .8rem; }
+.campus-model-scene { position: relative; background: radial-gradient(ellipse at 44% 42%, #eef2e5 2%, #cbdad5 100%); }
+.campus-model-scene > svg { display: block; width: 100%; height: auto; }
+.campus-model-scene.can-rotate > svg { touch-action: pan-y; cursor: grab; }
+.campus-model-scene.can-rotate > svg:active { cursor: grabbing; }
+.campus-model-building { cursor: pointer; }
+.campus-model-landmark { pointer-events: none; }
+.campus-model-map-label { font: 600 13px var(--font-sans, system-ui); fill: #243f45; paint-order: stroke; stroke: #f6f7ee; stroke-width: 3.8px; stroke-linejoin: round; pointer-events: none; }
+.campus-model-controls, .campus-model-start { position: absolute; right: .65rem; bottom: .65rem; display: flex; align-items: center; gap: .25rem; }
+.campus-model-controls button, .campus-model-start { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.65rem; min-width: 2.65rem; padding: .3rem .6rem; border: 1px solid #bccbc6; border-radius: .55rem; background: #f9faf4; color: #254952; font-size: .8rem; font-weight: 650; cursor: pointer; }
+.campus-model-controls button:disabled { opacity: .55; cursor: default; }
+.campus-model-places { display: flex; flex-wrap: wrap; gap: .3rem .45rem; padding: .55rem .8rem .25rem; }
+.campus-model-places button { padding: .32rem .55rem; font-size: .75rem; border: 1px solid var(--color-rule); border-radius: .4rem; color: var(--color-ink-2); cursor: pointer; }
+.campus-model-places button[aria-pressed="true"] { border-color: var(--color-bms-blue); color: var(--color-bms-blue); }
+.campus-model-detail { margin: .25rem .8rem; color: var(--color-ink); font-size: .85rem; }
+.campus-model figcaption { padding: .55rem .8rem; color: var(--color-ink-3); font-size: .72rem; }
+.campus-model figcaption a { text-decoration: underline; }
+@media (max-width: 55rem) {
+ .signin-shell.has-campus-model { display: flex; flex-direction: column; gap: .95rem; }
+ .has-campus-model .signin-top { order: -2; }
+ .has-campus-model .signin-top .theme-toggle { margin-left: 0; flex-shrink: 0; }
+ .has-campus-model .signin-top .theme-toggle.with-label > span { display: none; }
+ .has-campus-model .signin-jump { display: inline-flex; align-items: center; margin-left: auto; padding: .4rem .25rem; }
+ .has-campus-model .signin-campus { order: -1; width: 100%; }
+ .has-campus-model .signin-main { width: 100%; }
+ .campus-model-map-label { font-size: 19px; }
+}

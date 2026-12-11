@@ -7,6 +7,7 @@ import {InputOTP, InputOTPGroup, InputOTPSlot} from '@/components/ui/input-otp';
 import {Field, Busy, BrandMark, ThemeToggle} from './ui';
 import {accessAction, type AccessStatus} from './access-client';
 import BmsitInformation from './bmsit-information';
+import CampusModel from './campus-model';
 
 type AccessChallenge = {challengeId: string; email: string; expiresAt: number; resendAt: number};
 type VerificationPanelProps = {
@@ -86,9 +87,12 @@ export default function VerificationPanel({status = {}, onVerified = () => {}, o
 
  return <main className="signin-page">
  <div className="campus-ticker" aria-hidden="true"><div>{[0, 1].map(copy => <span key={copy}>{tickerLines.map(line => <span key={line}>{line}</span>)}</span>)}</div></div>
- <div className="signin-shell">
-  <header className="signin-top"><BrandMark size="clamp(36px, 11vw, 56px)" wordmark/><ThemeToggle label/></header>
-  <section className="signin-main">
+ <div className={challenge ? "signin-shell" : "signin-shell has-campus-model"}>
+  <header className="signin-top"><BrandMark size="clamp(36px, 11vw, 56px)" wordmark/>
+   {!challenge && <a className="signin-jump button-link" href="#campus-signin">Sign in</a>}
+   <ThemeToggle label/>
+  </header>
+  <section id="campus-signin" className="signin-main" aria-label="Sign in to CampusCare">
    <p className="eyebrow">For campuses &amp; workplaces</p>
    <h1>{challenge ? <>We sent you<br/>a code</> : <>Spotted something<br/>broken on campus?</>}</h1>
    <p className="lead">{challenge ? <>Enter the six-digit code sent to <strong>{challenge.email}</strong>. It works for 5 minutes.</> : <>Sign in with your college or work email, report it in a minute, and see when it gets fixed.</>}</p>
@@ -112,7 +116,13 @@ export default function VerificationPanel({status = {}, onVerified = () => {}, o
     <ul>{reportKinds.map(([label, Icon]) => <li key={label}><Icon size={16} aria-hidden="true"/>{label}</li>)}</ul>
    </div>}
   </section>
-  <BmsitInformation/>
+  {challenge ? <BmsitInformation/> : <div className="signin-campus">
+   <CampusModel/>
+   <details className="signin-campus-info">
+    <summary>BMSIT campus contacts</summary>
+    <BmsitInformation/>
+   </details>
+  </div>}
   <footer className="signin-foot"><span>CampusCare · the facility help desk for colleges and workplaces</span><span>Pilot campus: BMSIT, Bengaluru</span></footer>
  </div></main>;
 }

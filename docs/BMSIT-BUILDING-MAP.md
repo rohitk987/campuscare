@@ -21,3 +21,7 @@ The [college's hostel page](https://bmsit.ac.in/hostel-facilities.php) names A, 
 4. Check a real phone just inside and just outside each mapped block. GPS accuracy indoors and the age of public mapping affect the result.
 
 The coordinate snapshot in `lib/bmsit-footprints.ts` was taken from the OpenStreetMap API. To refresh, retrieve the campus bounding box and the listed ways and relation, copy the outer rings and any inner rings, and verify named features and boundary tests before release. Attribution: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License 1.0.
+
+## Homepage campus model
+
+The public homepage draws the campus from the same OpenStreetMap building footprints, with additional mapped roads, sports ground, woodland, parking, courts and landmarks in `lib/bmsit-landmarks.ts`. The uploaded map research and BMSIT tour descriptions inform recognizable exterior details, including BSN's pyramid skylight, the Lab Block's crescent, Academic Block's open courtyards and the hostel's rooftop solar equipment. Heights, facade treatments and the placement of individual trees and roof equipment are estimates. The model uses original vector geometry. It does not embed map tiles, photos, API keys, live reports or tour content. It is a public campus illustration and is separate from reporting geofences.
