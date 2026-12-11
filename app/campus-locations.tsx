@@ -14,6 +14,10 @@ type Props = {
   printCodes: (buildingId: string, facilities?: string[]) => void;
 };
 
+function floorsFor(workspace: Workspace, buildingId: string) {
+  return (workspace.floors??[]).filter(floor=>floor.building_id===buildingId).sort((a,b)=>compareFloorNames(a.name,b.name));
+}
+
 export default function CampusLocations({workspace, isAdmin, edit, printCodes}: Props) {
   const [openId, setOpenId] = useState('');
   return <div className="sites">
@@ -23,7 +27,11 @@ export default function CampusLocations({workspace, isAdmin, edit, printCodes}: 
       const open = buildings.find(building=>building.id===openId);
       return <section className="site" key={site.id}>
         <div className="section-head">
-          <div><h2>{site.name}</h2><p className="muted">{site.radius} m reporting area</p></div>
+          <div><h2>{site.name}</h2>
+            {site.latitude==null||site.longitude==null?<p className="muted">Reporting boundary needs setup</p>:<p className="muted facts">
+              <span>{site.latitude.toFixed(5)}, {site.longitude.toFixed(5)}</span><span>{site.radius} m radius</span>
+            </p>}
+          </div>
           <div className="row">
             <span className={'pill '+(site.enabled?'green':'amber')}>{site.enabled?'Reporting enabled':'Setup required'}</span>
             {isAdmin && <Button variant="outline" size="sm" onClick={()=>edit({type:'site',record:site})}>Edit site boundary</Button>}
@@ -31,6 +39,7 @@ export default function CampusLocations({workspace, isAdmin, edit, printCodes}: 
         </div>
         <div className="location-grid">{buildings.map(building=>{
           const outline=mapOutline(building.footprint_key);
+          const floors=floorsFor(workspace,building.id);
           return <div className="building" key={building.id}>
             <div className="building-head">
               <h3>{building.name}</h3>
@@ -40,6 +49,9 @@ export default function CampusLocations({workspace, isAdmin, edit, printCodes}: 
             </div>
             <p className="muted">{outline?<a className="button-link" href={`https://www.openstreetmap.org/${outline.source}`} target="_blank" rel="noreferrer">Mapped boundary</a>
               :building.latitude==null?'Boundary needs setup':`${building.radius} m reporting radius`}</p>
+            {floors.length>0&&<ul className="building-floor-summary" aria-label={`Floors in ${building.name}`}>
+              {floors.map(floor=><li key={floor.id}>{floor.name}</li>)}
+            </ul>}
           </div>;
         })}</div>
         {open&&<BuildingFloors key={open.id} building={open} workspace={workspace} isAdmin={isAdmin} edit={edit} printCodes={printCodes}/>}
@@ -53,7 +65,7 @@ function BuildingFloors({building,workspace,isAdmin,edit,printCodes}:Props & {bu
   const [selectedId,setSelectedId]=useState('');
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus();},[]);
-  const floors=(workspace.floors??[]).filter(floor=>floor.building_id===building.id).sort((a,b)=>compareFloorNames(a.name,b.name));
+  const floors=floorsFor(workspace,building.id);
   const floor=floors.find(floor=>floor.id===selectedId)??floors[0];
   const buildingFacilities=workspace.locations.filter(location=>location.building_id===building.id);
   const facilities=buildingFacilities.filter(location=>location.floor===floor?.name)

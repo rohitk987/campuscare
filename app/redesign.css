@@ -379,6 +379,8 @@ html[data-cc-fx] [data-cc-par] { translate: 0 calc(var(--cc-sy, 0) * .28px); }
 .qr-pick input { accent-color: var(--color-signal); }
 .qr-pick small { color: var(--color-ink-3); }
 /* Locations building editor */
+.building-floor-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
+.building-floor-summary li { padding: 3px 8px; border: 1px solid var(--color-rule); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .building-floors { display: grid; gap: 16px; margin-top: 16px; padding: clamp(16px, 3vw, 24px); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); }
 .building-floors h3 { font-size: var(--text-xl); }
 .building-floor-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
