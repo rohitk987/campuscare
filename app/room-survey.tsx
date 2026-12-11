@@ -7,6 +7,7 @@ import {Switch} from '@/components/ui/switch';
 import {api,Busy,Field,SelectField} from './ui';
 import {CAMPUS_BUILDINGS,campusBuildingNamed,sameText} from '@/lib/campus';
 import type {CampusBuilding} from '@/lib/campus';
+import HostelOutline from './hostel-outline';
 import {compareFloorNames} from '@/lib/facilities';
 import {distance} from '@/lib/domain';
 import type {Organisation,Workspace} from '@/lib/models';
@@ -21,7 +22,8 @@ export function floorChoices(fixed:readonly string[],used:string[]){
 /** The saved building for a fixed campus building, matched by its name or another name it goes by. */
 export function savedBuilding(workspace:Workspace,campus:CampusBuilding){return workspace.buildings.find(building=>campusBuildingNamed(building.name)?.key===campus.key);}
 function siteContainsBuilding(site:Workspace['sites'][number],campus:CampusBuilding){
- return site.latitude!=null&&site.longitude!=null&&distance({latitude:site.latitude,longitude:site.longitude},campus)<=site.radius;
+ return site.latitude!=null&&site.longitude!=null&&campus.latitude!=null&&campus.longitude!=null&&
+  distance({latitude:site.latitude,longitude:site.longitude},{latitude:campus.latitude,longitude:campus.longitude})<=site.radius;
 }
 
 /** Select a site automatically only when exactly one boundary contains the building. */
@@ -32,7 +34,7 @@ export function siteForBuilding(workspace:Workspace,campus:CampusBuilding){
 
 type Props={org:Organisation;workspace:Workspace;onAdded:()=>Promise<void>;onPrint:(building:string,rooms:string[])=>void;onAddFloor:(buildingId:string)=>void};
 export default function RoomSurvey({org,workspace,onAdded,onPrint,onAddFloor}:Props){
- const [building,setBuilding]=useState(CAMPUS_BUILDINGS[0].key),[floor,setFloor]=useState(''),[siteId,setSiteId]=useState(''),[room,setRoom]=useState(''),[secluded,setSecluded]=useState(false);
+ const [building,setBuilding]=useState(CAMPUS_BUILDINGS[0].key),[floor,setFloor]=useState(''),[siteId,setSiteId]=useState(''),[hostelOutline,setHostelOutline]=useState(''),[room,setRoom]=useState(''),[secluded,setSecluded]=useState(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[added,setAdded]=useState<{id:string;building:string;name:string;floor:string}|null>(null);
  const presets=CAMPUS_BUILDINGS.map(campus=>({value:campus.key,label:campus.name,place:savedBuilding(workspace,campus),campus}));
  const represented=new Set(presets.map(option=>option.place?.id));
@@ -43,19 +45,22 @@ export default function RoomSurvey({org,workspace,onAdded,onPrint,onAddFloor}:Pr
   :floorChoices(campus?.floors??[],place?workspace.locations.filter(l=>l.building_id===place.id).map(l=>l.floor):[]);
  const onFloor=floors.includes(floor)?floor:floors.find(choice=>sameText(choice,floor))??floors[0]??'';
  const rooms=place?workspace.locations.filter(l=>l.building_id===place.id&&(savedFloors.length?l.floor===onFloor:sameText(l.floor,onFloor))).sort((a,b)=>byName(a.name,b.name)):[];
- const matchedSite=!place&&campus?siteForBuilding(workspace,campus):undefined;
+ const mappedPreset=campus?.outlineKey||campus?.hostel;
+ const matchedSite=!place&&campus?siteForBuilding(workspace,campus)??(mappedPreset&&workspace.sites.length===1?workspace.sites[0]:undefined):undefined;
  const site=matchedSite??workspace.sites.find(site=>site.id===siteId);
  const moveTo=(change:()=>void)=>{change();setAdded(null);setError('');};
  async function add(event:FormEvent){
   event.preventDefault();const name=room.trim().replace(/\s+/g,' ');if(!name||!onFloor||busy)return;
   if(rooms.some(r=>sameText(r.name,name)))return setError(`${selected.label}, ${onFloor} already has ${name}.`);
   if(!place&&!site)return setError(workspace.sites.length?'Choose the site for this building.':'Add the campus site under Locations first.');
+  if(!place&&campus?.hostel&&!hostelOutline)return setError('Choose the building outline before adding its first room.');
   setBusy(true);setError('');setAdded(null);let setUp=false;
   try{
    let buildingId=place?.id;
    if(!buildingId&&site&&campus){
-    const mapped=siteContainsBuilding(site,campus);
-    const made=await api<{id:string}>('save_building',{orgId:org.id,siteId:site.id,name:campus.name,latitude:mapped?campus.latitude:null,longitude:mapped?campus.longitude:null,radius:campus.radius,initialFloors:campus.floors});
+    const outline=campus.outlineKey||(campus.hostel?hostelOutline:undefined);
+    const made=await api<{id:string}>('save_building',{orgId:org.id,siteId:site.id,name:campus.name,
+     latitude:null,longitude:null,radius:campus.radius,initialFloors:campus.floors,...(outline?{footprintKey:outline}:{})});
     setUp=true;
     buildingId=made.id;
    }
@@ -68,7 +73,7 @@ export default function RoomSurvey({org,workspace,onAdded,onPrint,onAddFloor}:Pr
  return <section className="room-survey" aria-labelledby="room-survey-title">
   <div className="room-survey-head"><h2 id="room-survey-title">Add rooms</h2><p className="muted">Choose the building and floor, add each room by its number or name, and print its QR code for the door.</p></div>
   <form className="room-survey-form" onSubmit={add}>
-   <SelectField label="Building" value={selected.value} onChange={value=>moveTo(()=>{setBuilding(value);setFloor('');setSiteId('');})} options={choices.map(({value,label})=>({value,label}))}/>
+   <SelectField label="Building" value={selected.value} onChange={value=>moveTo(()=>{setBuilding(value);setFloor('');setSiteId('');setHostelOutline('');})} options={choices.map(({value,label})=>({value,label}))}/>
    {!place&&!matchedSite&&workspace.sites.length>0&&<SelectField label="Site" value={siteId} onChange={value=>moveTo(()=>setSiteId(value))} options={workspace.sites.map(site=>({value:site.id,label:site.name}))}/>}
    {floors.length>0&&<SelectField label="Floor" value={onFloor} onChange={value=>moveTo(()=>setFloor(value))} options={floors.map(choice=>({value:choice,label:choice}))}/>}
    <Field label="Room number or name" value={room} onChange={value=>{setRoom(value);setError('');}} placeholder="e.g. 301 or Charles Babbage Lab" required maxLength={120}/>
@@ -77,7 +82,11 @@ export default function RoomSurvey({org,workspace,onAdded,onPrint,onAddFloor}:Pr
     <Button type="submit" disabled={busy||!room.trim()||!onFloor}>{busy?<Busy/>:<Plus aria-hidden="true"/>}Add room</Button>
    </div>
   </form>
-  {!place&&<p className="footnote">{selected.label} isn’t set up yet. {matchedSite?`Its first room will add it to ${matchedSite.name} using the campus map.`:'Choose its site. If the building is outside the selected boundary, map it under Locations before enabling reports.'}</p>}
+  {!place&&campus?.hostel&&<HostelOutline name={campus.name} selected={hostelOutline} onSelect={setHostelOutline} buildings={workspace.buildings}/>}
+  {!place&&<p className="footnote">{selected.label} isn’t set up yet. {campus?.outlineKey
+   ?'Its mapped outline will be added with its first room.'
+   :campus?.hostel?'Choose the map outline for this block.'
+   :'Add the building and its first floor under Locations.'}</p>}
   {place&&<Button type="button" variant="outline" size="sm" onClick={()=>onAddFloor(place.id)}>Add floor</Button>}
   {error&&<div role="alert" className="error-box">{error}</div>}
   {added&&<div className="notice room-survey-added" role="status"><span>Added <b>{added.name}</b> to {selected.label}, {added.floor}.</span><Button type="button" size="sm" onClick={()=>onPrint(added.building,[added.id])}><Printer aria-hidden="true"/>Print its QR code</Button></div>}

@@ -43,6 +43,13 @@
       "when": 1796946224800,
       "tag": "0005_bind_qr_report",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796948477168,
+      "tag": "0006_building_footprints",
+      "breakpoints": true
     }
   ]
 }

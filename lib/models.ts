@@ -46,6 +46,7 @@ export interface Building {
   latitude: number | null;
   longitude: number | null;
   radius: number;
+  footprint_key?: string | null;
   confident?: boolean;
 }
 
@@ -149,6 +150,7 @@ export interface AdminDialogRecord {
   latitude?: number | null;
   longitude?: number | null;
   radius?: number;
+  footprint_key?: string | null;
   enabled?: number;
   site_id?: string;
   floor?: string;

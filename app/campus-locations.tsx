@@ -3,6 +3,7 @@
 import {Button} from '@/components/ui/button';
 import {compareFloorNames, facilityKinds, facilityLabels} from '@/lib/facilities';
 import type {AdminDialogConfig, Workspace} from '@/lib/models';
+import {mapOutline} from '@/lib/footprints';
 import {Empty} from './ui';
 
 type Props = {
@@ -25,13 +26,15 @@ export default function CampusLocations({workspace, isAdmin, edit, printCodes}: 
       </div>
       <div className="location-grid">{workspace.buildings.filter(b=>b.site_id===site.id).map(building=>{
         const facilities=workspace.locations.filter(l=>l.building_id===building.id);
+        const outline=mapOutline(building.footprint_key);
         const floors=(workspace.floors??[]).filter(f=>f.building_id===building.id).sort((a,b)=>compareFloorNames(a.name,b.name));
         return <div className="building" key={building.id}>
           <div className="building-head">
             <h3>{building.name}</h3>
             {isAdmin && <button type="button" className="button-link" onClick={()=>edit({type:'building',record:building})}>Edit building</button>}
           </div>
-          <p className="muted">{building.latitude==null?'Building boundary needs setup':`${building.radius} m reporting area`}</p>
+          <p className="muted">{outline?<a className="button-link" href={`https://www.openstreetmap.org/${outline.source}`} target="_blank" rel="noreferrer">Mapped outline · OpenStreetMap</a>
+           :building.latitude==null?'Building boundary needs setup':`${building.radius} m reporting area`}</p>
           {floors.map(floor=>{
             const onFloor=facilities.filter(l=>l.floor===floor.name);
             if(!isAdmin&&!onFloor.length)return null;

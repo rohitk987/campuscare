@@ -2,14 +2,16 @@ import {z} from 'zod';
 import {all,one,stmt,db,bucket,uid,identity,membership,initialisePilot,admin,adminHierarchy,isMainAdmin,siteAccess,ticketAccess,mutateRequest,safeError,HttpError,insert} from '@/lib/server';
 import {categories,checkPosition,checkBuildingPosition,buildingCandidates,withinScope,transition} from '@/lib/domain';
 import {PILOT_ORG_ID,PILOT_ORG_NAME,PILOT_DOMAINS,PILOT_ACCESS_MESSAGE,isPilotEmail,normaliseEmail} from '@/lib/pilot';
-import {facilityKinds} from '@/lib/facilities';
+import {campusBuildingNamed,mappedBoundary} from '@/lib/campus';
+import {HOSTEL_OUTLINE_KEYS} from '@/lib/footprints';
+import {facilityKinds,isFacultyFacility} from '@/lib/facilities';
 import {visibleComplaints} from '@/lib/complaints';
 import {isPhotoHash} from '@/lib/algorithms';
 import {analyseWorkspace,ticketInsight,workspaceInsights} from '@/lib/insights';
 import type {CampusUser} from '@/lib/account';
 import type {Building,Complaint,DetailEvent,Floor,Location,Member,Notification,Organisation,Site} from '@/lib/models';
 import type {Position} from '@/lib/domain';
-type ReportLocation=Location&{site_id:string;building:string;latitude:number|null;longitude:number|null;radius:number};
+type ReportLocation=Location&{site_id:string;building:string;footprint_key:string|null;latitude:number|null;longitude:number|null;radius:number};
 type ReportSessionRow={id:string;site_id:string;consumed:number;expires_at:number;image_key:string|null;location_id:string|null;qr_location_id:string|null;latitude:number|null;longitude:number|null;accuracy:number|null;captured_at:number|null;received_at:number|null};
 type EvidenceRow={latitude:number|null;longitude:number|null;accuracy:number|null;captured_at:number|null;received_at:number|null;image_key?:string|null;available?:boolean};
 export const dynamic='force-dynamic';
@@ -17,7 +19,7 @@ const text=z.string().trim().min(1).max(200),id=text,position=z.object({latitude
 const json=(value:unknown)=>Response.json(value,{headers:{'Cache-Control':'no-store'}});
 function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S>{const result=schema.safeParse(value);if(!result.success)throw new HttpError(400,result.error.issues.map(issue=>issue.path.join('.')+': '+issue.message).join('; '));return result.data;}
 async function siteFor(orgId:string,siteId:string,member:Member){siteAccess(member,siteId);const site=await one<Site>('SELECT * FROM sites WHERE id=? AND org_id=?',siteId,orgId);if(!site)throw new HttpError(404,'Site not found.');return site;}
-async function locationFor(orgId:string,locationId:string,siteId?:string){const location=await one<ReportLocation>('SELECT l.*,b.site_id,b.latitude,b.longitude,b.radius,b.name building FROM locations l JOIN buildings b ON b.id=l.building_id AND b.org_id=l.org_id WHERE l.id=? AND l.org_id=?',locationId,orgId);if(!location||siteId&&location.site_id!==siteId)throw new HttpError(400,'Select a valid room or area within this site.');return location;}
+async function locationFor(orgId:string,locationId:string,siteId?:string){const location=await one<ReportLocation>('SELECT l.*,b.site_id,b.latitude,b.longitude,b.radius,b.footprint_key,b.name building FROM locations l JOIN buildings b ON b.id=l.building_id AND b.org_id=l.org_id WHERE l.id=? AND l.org_id=?',locationId,orgId);if(!location||siteId&&location.site_id!==siteId)throw new HttpError(400,'Select a valid room or area within this site.');return location;}
 async function reportAccuracy(orgId:string){
  const org=await one<Pick<Organisation,'max_accuracy'>>('SELECT max_accuracy FROM organisations WHERE id=?',orgId);
  if(!org)throw new HttpError(404,'Organisation not found.');
@@ -135,22 +137,39 @@ export async function POST(request:Request){try{
  if(action==='save_building'){
   admin(member);
   const floorName=z.string().trim().min(1).max(200);
-  const d=parse(z.object({id:id.optional(),siteId:id,name:text,latitude:z.number().min(-90).max(90).nullable(),longitude:z.number().min(-180).max(180).nullable(),radius:z.number().min(5).max(1000),initialFloors:z.array(floorName).max(50).optional()}),data);
+  const d=parse(z.object({
+   id:id.optional(),siteId:id,name:text,latitude:z.number().min(-90).max(90).nullable(),longitude:z.number().min(-180).max(180).nullable(),
+   radius:z.number().min(5).max(1000),initialFloors:z.array(floorName).max(50).optional(),footprintKey:id.nullable().optional(),
+  }),data);
   await siteFor(orgId,d.siteId,member);
-  if((d.latitude===null)!==(d.longitude===null))throw new HttpError(400,'Enter both building coordinates.');
   const buildingId=d.id||uid();
-  if(d.id){
-   const updated=await stmt('UPDATE buildings SET name=?,latitude=?,longitude=?,radius=? WHERE id=? AND org_id=? AND site_id=?',d.name,d.latitude,d.longitude,d.radius,buildingId,orgId,d.siteId).run();
-   if(!updated.meta.changes)throw new HttpError(404,'Building not found.');
+  const existing=d.id?await one<Building>('SELECT * FROM buildings WHERE id=? AND org_id=? AND site_id=?',buildingId,orgId,d.siteId):null;
+  if(d.id&&!existing)throw new HttpError(404,'Building not found.');
+  const preset=campusBuildingNamed(d.name);
+  const footprintKey=d.footprintKey===undefined?(existing?existing.footprint_key??null:preset?.outlineKey??null):d.footprintKey;
+  if(footprintKey&&footprintKey!==existing?.footprint_key&&footprintKey!==preset?.outlineKey&&
+   !(preset?.hostel&&HOSTEL_OUTLINE_KEYS.some(key=>key===footprintKey))){
+   throw new HttpError(400,'Choose a mapped outline for this building.');
+  }
+  const boundary=footprintKey?mappedBoundary(footprintKey):d;
+  if((boundary.latitude===null)!==(boundary.longitude===null))throw new HttpError(400,'Enter both building coordinates.');
+  const mapAvailable='NOT EXISTS (SELECT 1 FROM buildings WHERE org_id=? AND footprint_key=? AND id<>?)';
+  if(existing){
+   const updated=await stmt(`UPDATE buildings SET name=?,latitude=?,longitude=?,radius=?,footprint_key=?
+    WHERE id=? AND org_id=? AND site_id=? AND ${mapAvailable}`,d.name,boundary.latitude,boundary.longitude,boundary.radius,footprintKey,
+    buildingId,orgId,d.siteId,orgId,footprintKey,buildingId).run();
+   if(!updated.meta.changes)throw new HttpError(409,'That map outline is already assigned to another building.');
   }else{
-   const floors=[...new Map((d.initialFloors??[]).map(name=>[name.toLowerCase(),name])).values()];
+   const floors=[...new Map((d.initialFloors??preset?.floors??[]).map(name=>[name.toLowerCase(),name])).values()];
    const [created]=await db().batch([
-    stmt(`INSERT INTO buildings (id,org_id,site_id,name,latitude,longitude,radius)
-     SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM buildings WHERE org_id=? AND site_id=? AND name=? COLLATE NOCASE)`,
-     buildingId,orgId,d.siteId,d.name,d.latitude,d.longitude,d.radius,orgId,d.siteId,d.name),
+    stmt(`INSERT INTO buildings (id,org_id,site_id,name,latitude,longitude,radius,footprint_key)
+     SELECT ?,?,?,?,?,?,?,? WHERE ${mapAvailable}
+     AND NOT EXISTS (SELECT 1 FROM buildings WHERE org_id=? AND site_id=? AND name=? COLLATE NOCASE)`,
+     buildingId,orgId,d.siteId,d.name,boundary.latitude,boundary.longitude,boundary.radius,footprintKey,
+     orgId,footprintKey,buildingId,orgId,d.siteId,d.name),
     ...floors.map(name=>stmt('INSERT INTO floors (id,building_id,name) SELECT ?,id,? FROM buildings WHERE id=?',uid(),name,buildingId)),
    ]);
-   if(!created.meta.changes)throw new HttpError(409,'This site already has a building with that name.');
+   if(!created.meta.changes)throw new HttpError(409,'This building name or map outline is already in use.');
   }
   return json({ok:true,id:buildingId});
  }
@@ -202,7 +221,7 @@ export async function POST(request:Request){try{
   if(d.id){
    const existing=await one<Location>('SELECT * FROM locations WHERE id=? AND org_id=? AND building_id=?',locationId,orgId,building.id);
    if(!existing)throw new HttpError(404,'Facility not found.');
-   const facultyOnly=Number(d.faculty_only??!!existing.faculty_only);
+   const facultyOnly=Number(isFacultyFacility(d.kind??existing.kind)||(d.faculty_only??!!existing.faculty_only));
    const [updated]=await db().batch([
     stmt(`UPDATE locations AS current SET floor=f.name,name=?,private=?,kind=?,faculty_only=?
      FROM floors f WHERE f.id=? AND current.id=? AND current.org_id=? AND current.building_id=f.building_id
@@ -212,9 +231,10 @@ export async function POST(request:Request){try{
    ]);
    if(!updated.meta.changes)throw new HttpError(409,'This floor already has a facility with that name.');
   }else{
+   const facultyOnly=Number(isFacultyFacility(d.kind)||d.faculty_only===true);
    const created=await stmt(`INSERT INTO locations (id,org_id,building_id,floor,name,private,kind,faculty_only)
     SELECT ?,?,f.building_id,f.name,?,?,?,? FROM floors f WHERE f.id=? AND NOT EXISTS (${duplicate})`,
-    locationId,orgId,name,Number(d.private||!!d.faculty_only),d.kind??'other',Number(!!d.faculty_only),floor.id,orgId,name).run();
+    locationId,orgId,name,Number(d.private||facultyOnly),d.kind??'other',facultyOnly,floor.id,orgId,name).run();
    if(!created.meta.changes)throw new HttpError(409,'This floor already has a facility with that name.');
   }
   return json({ok:true,id:locationId});

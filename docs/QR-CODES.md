@@ -20,7 +20,7 @@ Admins survey the campus with **Locations → Add rooms**, at the top of the pag
 | Lab Block (CV Raman Block) | 6: ground to 5th |
 | Academic Block | 4: ground to 3rd |
 | SJB Block | 5: ground to 4th |
-| Boys’ Hostel (A, B, C blocks) | A Block 3, B Block 4, C Block 5: ground to 2nd, 3rd and 4th |
+| Boys’ Hostel A, B and C | Separate buildings with 3, 4 and 5 levels respectively, counting ground |
 
 Floor counts include the ground floor, as the pilot's main admin gave them. BSN Block's matches Seminar Hall 510 on its 5th floor, in the college's newsletters. SJB Block is placed at the Silver Jubilee wing beside the Academic Block on the campus map. You can add or rename floors in Locations when the campus layout changes.
 
@@ -30,11 +30,11 @@ Floor counts include the ground floor, as the pilot's main admin gave them. BSN 
 
 Building and floor stay chosen after each room, so a whole floor goes in quickly. A room name already on that floor is refused, whatever its case.
 
-The quick form uses the existing building and its saved floors, including custom blocks such as **Extended Academic Block**. If a preset building has not been set up, the quick form can create it with its first room. It picks a site automatically only when exactly one site boundary contains the building. Otherwise choose the site. If the building falls outside that site's boundary, it is saved without reporting coordinates until you map it in Locations.
+The quick form uses the existing building and its saved floors, including custom blocks such as **Extended Academic Block**. A named preset adds its mapped outline with the first room. Existing named buildings can switch to that outline with **Edit building → Use mapped outline → Save**. For hostel blocks, match each letter to its outline using the map picker. See [BMSIT building map](BMSIT-BUILDING-MAP.md) for sources and coverage.
 
 ## Add and edit floors and facilities
 
-Under **Locations**, use **Add building or zone** for a new block and **Add floor** for a new level. Choose **Add facility** on the appropriate floor, then select **Classroom**, **Lift**, **Water purifier**, **Faculty room**, or **Other facility**. For BSN Block, add the two front lifts and two rear lifts separately on the ground floor, using distinct names. Use **Edit floor** or **Edit** next to a facility to make corrections. Labels already printed still open the same facility after a rename or floor change.
+Under **Locations**, use **Add building or zone** for a new block and **Add floor** for a new level. Choose **Add facility** on the appropriate floor, then select a classroom, lab, lift, water purifier, washroom, faculty room, faculty washroom, or other facility. For BSN Block, add the two front lifts and two rear lifts separately on the ground floor, using distinct names. Use **Edit floor** or **Edit** next to a facility to make corrections. Labels already printed still open the same facility after a rename or floor change.
 
 For faculty access, approve the member's college email under **People** and enable **Faculty member**. Set **Faculty only** on the facility. Students cannot see it or report there, even with its QR. Administrators can manage the entry, and authorised staff can handle its private reports. Place the labels inside the faculty area.
 
@@ -48,10 +48,10 @@ A code follows the room's id, so it keeps working if the room is renamed. A room
 
 ## Pilot: CSBS, BSN Block (from 9 Dec 2026)
 
-- **Building:** BSN Block, with its centre and radius set while standing at the block (Locations → BSN Block → Edit → **Use current position**). The radius should cover the whole block.
+- **Building:** BSN Block, with the preloaded BS Narayan Block outline. For an existing setup, choose **Edit building → Use mapped outline**.
 - **3rd floor:** BSN 301, BSN 302, BSN 303.
 - **4th floor:** Charles Babbage Lab, Von Neumann Lab.
-- **Check on site:** scan a label on each floor and run the location check with Wi-Fi turned on, which improves indoor accuracy. If the form says the reading doesn't place you in BSN Block while you're inside it, enlarge the building's radius (for example to 50 m) or move its centre.
+- **Check on site:** scan a label on each floor and run the location check with Wi-Fi turned on, which improves indoor accuracy. If the phone places you outside the outline while you are inside, try closer to a window and recheck the reported accuracy.
 
 ## Limits
 

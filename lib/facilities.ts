@@ -1,12 +1,17 @@
-export const facilityKinds = ['classroom', 'lift', 'water_purifier', 'faculty_room', 'other'] as const;
+export const facilityKinds = ['classroom', 'lab', 'lift', 'water_purifier', 'faculty_room', 'washroom', 'faculty_washroom', 'other'] as const;
 
 export const facilityLabels: Record<(typeof facilityKinds)[number], string> = {
   classroom: 'Classroom',
+  lab: 'Lab',
   lift: 'Lift',
   water_purifier: 'Water purifier',
   faculty_room: 'Faculty room',
+  washroom: 'Washroom',
+  faculty_washroom: 'Faculty washroom',
   other: 'Other facility',
 };
+
+export const isFacultyFacility=(kind:string|undefined)=>kind==='faculty_room'||kind==='faculty_washroom';
 
 const ordinals = ['ground', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
 

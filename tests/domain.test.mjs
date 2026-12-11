@@ -18,3 +18,15 @@ test('reopening request never directly resumes repair',()=>{const resolved={...p
 test('only reporter or admin can close after resolution',()=>{assert.throws(()=>transition(pending,'close',admin,true,{}));assert.throws(()=>transition({...pending,status:'resolved'},'close',technician,false,{}));assert.equal(transition({...pending,status:'resolved'},'close',reporter,true,{}).status,'closed')});
 test('not confirmed may be clarified without an abuse strike',()=>assert.equal(transition({...pending,verification:'not_confirmed'},'clarify',reporter,true,{}).verification,'pending'));
 test('status labels distinguish pending reopening and completed work',()=>{assert.equal(statusLabel({...pending,status:'resolved',verification:'verified'}),'Resolved');assert.equal(statusLabel({...pending,status:'resolved',reopen:'pending'}),'Reopening requested')});
+
+test('Academic Block footprint excludes the interior courtyards',async()=>{
+ const {mapOutline,insideFootprint,outlineCentre}=await import('../lib/footprints.ts');
+ const acad=mapOutline('academic');
+ assert.equal(acad.rings.length,3);
+ for(const hole of acad.rings.slice(1)){
+  const {latitude,longitude}=outlineCentre({...acad,rings:[hole]});
+  assert.equal(insideFootprint(latitude,longitude,acad),false);
+ }
+ const [latitude,longitude]=acad.rings[0][0];
+ assert.equal(insideFootprint(latitude,longitude,acad),true);
+});

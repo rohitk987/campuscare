@@ -72,7 +72,7 @@ async function bundleRoute(entry){
 }
 const campus=await bundleRoute('app/api/campuscare/route.ts');
 const access=await bundleRoute('app/api/access/route.ts');
-const migrations=await Promise.all(['0000_flaky_talisman.sql','0001_rare_wind_dancer.sql','0002_overconfident_franklin_storm.sql','0003_member_direct_sign_in.sql','0004_campus_facilities.sql','0005_bind_qr_report.sql'].map(file=>readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')));
+const migrations=await Promise.all(['0000_flaky_talisman.sql','0001_rare_wind_dancer.sql','0002_overconfident_franklin_storm.sql','0003_member_direct_sign_in.sql','0004_campus_facilities.sql','0005_bind_qr_report.sql','0006_building_footprints.sql'].map(file=>readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')));
 const user=(email,id=email)=>({userId:id,email,displayName:'Test member',fullName:'Test member'});
 const get=query=>campus.GET(new Request('https://campus.test/api/campuscare?'+query));
 const accessGet=(op='status')=>access.GET(new Request('https://campus.test/api/access?op='+op));
@@ -845,8 +845,7 @@ test('the facility migration registers existing floors without replacing rooms o
   room.run('room-g01',PILOT_ORG_ID,'bsn','Ground floor','G01');
   room.run('room-g02',PILOT_ORG_ID,'bsn','Ground floor','G02');
   room.run('room-601',PILOT_ORG_ID,'bsn','6th floor','601');
-  legacy.exec(migrations[4]);
-  legacy.exec(migrations[5]);
+  for(const migration of migrations.slice(4))legacy.exec(migration);
   assert.deepEqual(legacy.prepare('SELECT name FROM floors ORDER BY name').all().map(row=>row.name),['6th floor','Ground floor']);
   assert.deepEqual(legacy.prepare('SELECT id FROM locations ORDER BY id').all().map(row=>row.id),['room-601','room-g01','room-g02']);
  }finally{
@@ -912,4 +911,65 @@ test('a QR report still needs building mapping, reporting enabled, and access to
  assert.equal((await captureReport(sessionId)).status,200);
  database.prepare('UPDATE buildings SET latitude=14 WHERE id=?').run('building-mapped');
  assert.equal((await submitReport(sessionId)).status,422);
+});
+
+test('named BMSIT preset creates a mapped block and QR reports use the saved outline',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,siteId='mapped';
+ const created=await post('save_building',{orgId,siteId,name:'BSN Block',latitude:null,longitude:null,radius:35});
+ assert.equal(created.status,200);
+ const {id:buildingId}=await created.json();
+ assert.equal(row('SELECT footprint_key FROM buildings WHERE id=?',buildingId).footprint_key,'bsn');
+ const ground=row('SELECT id FROM floors WHERE building_id=? AND name=?',buildingId,'Ground floor');
+ assert.ok(ground);
+ const room=await post('save_location',{orgId,buildingId,floorId:ground.id,name:'CR303',private:false,kind:'classroom'});
+ assert.equal(room.status,200);
+ const {id:locationId}=await room.json();
+ const student='map-test@bmsit.in';
+ approve(student);
+ await signIn(student);
+ const start=position=>post('start_report',{orgId,qrLocationId:locationId,position:reportPosition(position)});
+ // West of the BSN outline yet close enough to fit its old 50 m circle.
+ const outside={latitude:13.13399,longitude:77.56773,accuracy:25};
+ assert.equal((await start(outside)).status,422);
+ const inside={latitude:13.13399,longitude:77.56804,accuracy:25};
+ const opened=await start(inside);
+ assert.equal(opened.status,200);
+ const {sessionId}=await opened.json();
+ assert.equal((await captureReport(sessionId,{locationId,position:reportPosition(outside)})).status,422);
+ assert.equal((await captureReport(sessionId,{locationId,position:reportPosition(inside)})).status,200);
+ assert.equal((await submitReport(sessionId,{locationId})).status,200);
+});
+
+test('hostel outlines require a letter assignment and cannot be shared by two blocks',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const setup={orgId:PILOT_ORG_ID,siteId:'mapped',latitude:null,longitude:null,radius:35};
+ const a=await post('save_building',{...setup,name:'Boys’ Hostel A Block'});
+ assert.equal(a.status,200);
+ const {id}=await a.json();
+ assert.equal(row('SELECT footprint_key FROM buildings WHERE id=?',id).footprint_key,null);
+ assert.equal((await post('save_building',{...setup,id,name:'Boys’ Hostel A Block',footprintKey:'hostel-north'})).status,200);
+ const b=await post('save_building',{...setup,name:'Boys’ Hostel B Block',footprintKey:'hostel-north'});
+ assert.equal(b.status,409);
+ const c=await post('save_building',{...setup,name:'Boys’ Hostel C Block',footprintKey:'hostel-west'});
+ assert.equal(c.status,200);
+ const {id:cId}=await c.json();
+ assert.equal(row('SELECT count(*) n FROM floors WHERE building_id=?',cId).n,5);
+ assert.equal((await post('save_building',{...setup,name:'Unrelated building',footprintKey:'hostel-southeast'})).status,400);
+});
+
+test('a faculty washroom is private and does not allow student QR reporting',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,buildingId='building-mapped';
+ const created=await post('save_location',{orgId,buildingId,floor:'Ground floor',name:'Faculty washroom',kind:'faculty_washroom',private:false});
+ assert.equal(created.status,200);
+ const {id}=await created.json();
+ assert.deepEqual({...row('SELECT faculty_only,private FROM locations WHERE id=?',id)},{faculty_only:1,private:1});
+ const student='washroom-test@bmsit.in';
+ approve(student);
+ await signIn(student);
+ assert.equal((await post('start_report',{orgId,qrLocationId:id,position:reportPosition()})).status,404);
 });
