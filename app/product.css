@@ -624,9 +624,6 @@
 
 /* Interactive campus model on Home. */
 .campus-model { max-width: 60rem; margin: 0 auto; overflow: hidden; border-radius: 1.1rem; border: 1px solid var(--color-rule); background: var(--color-paper); }
-.campus-model-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem .8rem; padding: .8rem 1rem; }
-.campus-model-heading h2 { margin: 0; font-size: 1.15rem; font-weight: 650; }
-.campus-model-heading span { color: var(--color-ink-3); font-size: .8rem; }
 .campus-model-scene { position: relative; background: radial-gradient(ellipse at 44% 42%, #eef2e5 2%, #cbdad5 100%); }
 .campus-model-scene > svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
 .campus-model-scene.can-rotate > svg { cursor: grab; }
@@ -634,6 +631,14 @@
 .campus-model-building { cursor: pointer; }
 .campus-model-landmark { pointer-events: none; }
 .campus-model-map-label { font: 600 13px var(--font-sans, system-ui); fill: #243f45; paint-order: stroke; stroke: #f6f7ee; stroke-width: 3.8px; stroke-linejoin: round; pointer-events: none; }
+.campus-model-pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.campus-model-pins > svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: var(--color-frame); stroke-width: 1.5; }
+.campus-model-report-pin { position: absolute; display: grid; place-items: center; transform: translate(-50%, -22px); min-width: 44px; min-height: 44px; pointer-events: auto; cursor: pointer; }
+.campus-model-report-pin span { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 26px; min-height: 26px; padding: 3px 5px; border: 2px solid var(--color-paper-2); border-radius: var(--radius-pill); background: var(--color-navy); color: var(--color-navy-ink); font-size: .75rem; font-weight: 700; box-shadow: 0 1px 5px rgb(0 0 0 / .35); }
+.campus-model-report-pin[aria-pressed="true"] { z-index: 1; }
+.campus-model-report-pin[aria-pressed="true"] span, .campus-model-report-pin:hover span { background: var(--color-signal); color: var(--color-signal-ink); }
+.campus-model-report-pin:focus-visible { z-index: 2; outline: none; }
+.campus-model-report-pin:focus-visible span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .campus-model-north { position: absolute; top: .65rem; right: .8rem; color: var(--color-ink); background: var(--color-paper-2); border-radius: var(--radius-pill); padding: .2rem .55rem; font-size: .8rem; pointer-events: none; }
 .campus-model-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .65rem; padding: .45rem .8rem; }
 .campus-model-controls { display: flex; align-items: center; gap: .25rem; }
@@ -646,15 +651,15 @@
 .campus-model-detail { margin: .25rem .8rem; color: var(--color-ink); font-size: .85rem; }
 .campus-model figcaption { padding: .55rem .8rem; color: var(--color-ink-3); font-size: .72rem; }
 .campus-model figcaption a { text-decoration: underline; }
-.student-hero-map .campus-model { max-width: none; border: 0; border-radius: 0; background: transparent; overflow: visible; }
-.student-hero-map .campus-model-scene { background: radial-gradient(ellipse at 51% 47%, color-mix(in oklab, var(--color-signal) 9%, transparent), transparent 72%); }
-.student-hero-map .campus-model-toolbar { padding-inline: 0; }
-.student-hero-map .campus-model-start, .student-hero-map .campus-model-controls button { min-height: 2.75rem; border-color: var(--color-frame); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); }
-.student-hero-map .campus-model-start:hover, .student-hero-map .campus-model-controls button:hover:not(:disabled) { background: var(--color-hover); }
-.student-hero-map .campus-model-places { padding-inline: 0; }
-.student-hero-map .campus-model-places button { min-height: 2.25rem; border-radius: var(--radius-pill); background: var(--color-paper-2); }
-.student-hero-map .campus-model-places button[aria-pressed="true"] { border-color: var(--color-signal); background: var(--color-signal-soft); color: var(--color-ink); }
-.student-hero-map .campus-model-detail, .student-hero-map .campus-model figcaption { margin-inline: 0; padding-inline: 0; }
+.home-hero-map .campus-model { max-width: none; border: 0; border-radius: 0; background: transparent; overflow: visible; }
+.home-hero-map .campus-model-scene { background: radial-gradient(ellipse at 51% 47%, color-mix(in oklab, var(--color-signal) 9%, transparent), transparent 72%); }
+.home-hero-map .campus-model-toolbar { padding-inline: 0; }
+.home-hero-map .campus-model-start, .home-hero-map .campus-model-controls button { min-height: 2.75rem; border-color: var(--color-frame); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); }
+.home-hero-map .campus-model-start:hover, .home-hero-map .campus-model-controls button:hover:not(:disabled) { background: var(--color-hover); }
+.home-hero-map .campus-model-places { padding-inline: 0; }
+.home-hero-map .campus-model-places button { min-height: 2.25rem; border-radius: var(--radius-pill); background: var(--color-paper-2); }
+.home-hero-map .campus-model-places button[aria-pressed="true"] { border-color: var(--color-signal); background: var(--color-signal-soft); color: var(--color-ink); }
+.home-hero-map .campus-model-detail, .home-hero-map .campus-model figcaption { margin-inline: 0; padding-inline: 0; }
 @media (max-width: 55rem) {
  .campus-model-map-label { font-size: 19px; }
 }

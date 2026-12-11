@@ -3,34 +3,27 @@ import UrgentHelp from './urgent-help';
 import {useState} from 'react';
 import {ArrowRight,Bell,BookOpen,Camera,ChevronLeft,ChevronRight,CircleCheck,ListChecks,Map as MapIcon,Phone,ShieldAlert,UserRound} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
-import CampusModel from './campus-model';
-import HeroMap,{Contours} from './hero-map';
-import type {HeroPin} from './hero-map';
+import HomeHero from './home-hero';
 import {categorySlot} from './ui';
 import {statusColor,statusLabel} from '@/lib/domain';
-import {STAGES,awaitingConfirmation,buildingOf,clock,dayWord,firstName,isOpen,longDate,newestFirst,numberWord,plainStatus,stage,useNow,weather} from './home-data';
+import {STAGES,awaitingConfirmation,buildingOf,clock,dayWord,firstName,isOpen,newestFirst,numberWord,plainStatus,stage,useNow,weather} from './home-data';
 import type {CampusIdentity,Complaint,Organisation,Workspace} from '@/lib/models';
 
 type Props={org:Organisation;ws:Workspace;user:CampusIdentity;onOpen:(id:string)=>void;onReport:()=>void;onNavigate:(page:string,tab?:string)=>void};
 type Tile={key:string;title:string;text:string;icon:LucideIcon;go:()=>void;badge?:number;dark?:boolean};
-
-const thing=(t:Complaint)=>(t.item||t.category).split(/\s+/).slice(0,2).join(' ');
 
 /** The reporter's home: their own reports pinned on the campus map with how far each has come, the things
     they can do as tiles, and short panels on their reports, their updates and the campus right now. */
 export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Props){
  const now=useNow();
  const [picked,setPicked]=useState(0);
- const [showReportMap,setShowReportMap]=useState(false);
- const mine=ws.tickets.filter(t=>t.own).sort(newestFirst),shown=mine.slice(0,6);
- const index=Math.min(picked,Math.max(0,shown.length-1)),card=shown[index];
- const reportsVisible=Boolean(card&&showReportMap);
+ const mine=ws.tickets.filter(t=>t.own).sort(newestFirst);
+ const index=Math.min(picked,Math.max(0,mine.length-1)),card=mine[index];
  const confirm=mine.filter(awaitingConfirmation),unread=ws.notifications.filter(n=>!n.read_at).length;
  const when=(at:number)=>{const day=dayWord(at,now);return day==='Today'?clock(at):`${day} ${clock(at)}`;};
- const pins:HeroPin[]=shown.map(t=>({id:t.id,buildingId:buildingOf(t,ws),tag:`${when(t.created_at)} ${thing(t)}`,label:`Show your ${when(t.created_at)} report, ${t.title}`}));
- const step=(by:number)=>setPicked((index+by+shown.length)%shown.length);
+ const step=(by:number)=>setPicked((index+by+mine.length)%mine.length);
  const openMine=mine.filter(isOpen).length;
- const lead=mine.length?`You’ve made ${numberWord(mine.length).toLowerCase()} ${mine.length===1?'report':'reports'}${openMine?`, with ${numberWord(openMine).toLowerCase()} still open`:''}. Select Report pins to see their locations.`:'Nothing reported yet. Spotted something broken on campus? Report it in a minute, with a photo.';
+ const lead=mine.length?`You’ve made ${numberWord(mine.length).toLowerCase()} ${mine.length===1?'report':'reports'}${openMine?`, with ${numberWord(openMine).toLowerCase()} still open`:''}.`:'Nothing reported yet. Spotted something broken on campus? Report it in a minute, with a photo.';
 
  const tiles:Tile[]=[
   {key:'report',title:'Report an issue',text:'Stand there, snap a photo, send. It takes a minute.',icon:Camera,go:onReport,dark:true},
@@ -45,30 +38,12 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
  const blocks=ws.buildings.map(b=>{const open=ws.tickets.filter(t=>isOpen(t)&&buildingOf(t,ws)===b.id).length;return {id:b.id,name:b.name,open,...weather(open)};}).sort((a,b)=>b.open-a.open||a.name.localeCompare(b.name)).slice(0,4);
 
  return <div className="home home-student">
-  <section className="home-hero" aria-labelledby="home-title">
-   <Contours/>
-   <div className="home-hero-in">
-    <div className="home-hero-copy">
-     <p className="home-eyebrow mono">{now?`${longDate(now)} · ${org.name}`:org.name}</p>
-     <h1 id="home-title" className="home-title is-big">Hi, {firstName(user.name)}.</h1>
-     <p className="home-lead">{lead}</p>
-     <div className="home-actions">
-      <button type="button" className="home-button is-primary" onClick={onReport}><Camera size={18} aria-hidden="true"/>Report an issue</button>
-      <button type="button" className="home-button" onClick={()=>onNavigate('map')}><MapIcon size={18} aria-hidden="true"/>Open the full map</button>
-     </div>
-     {reportsVisible&&<ul className="home-legend"><li><i className="is-pin" aria-hidden="true"/>The report you’re looking at</li><li><i className="is-other" aria-hidden="true"/>Your other reports</li></ul>}
-    </div>
-    <div className="home-hero-map student-hero-map">
-     <div className="student-map-heading">
-      <h2 id="student-campus-title">Explore BMSIT</h2>
-      {card&&<div className="home-tabs student-map-views" role="group" aria-label="Home map view">
-       <button type="button" aria-pressed={!reportsVisible} onClick={()=>setShowReportMap(false)}>3D campus</button>
-       <button type="button" aria-pressed={reportsVisible} onClick={()=>setShowReportMap(true)}>Report pins</button>
-      </div>}
-     </div>
-     <div hidden={reportsVisible}><CampusModel labelledBy="student-campus-title"/></div>
-     {card&&reportsVisible&&<HeroMap sites={ws.sites} buildings={ws.buildings} pins={pins} selected={index} onSelect={setPicked} label="Campus map of your reports">
-      <div className="home-card" aria-live="polite">
+  <HomeHero orgName={org.name} now={now} headline={`Hi, ${firstName(user.name)}.`} lead={lead}
+   workspace={ws} reports={mine} selected={index} onSelect={setPicked} actions={<>
+    <button type="button" className="home-button is-primary" onClick={onReport}><Camera size={18} aria-hidden="true"/>Report an issue</button>
+    <button type="button" className="home-button" onClick={()=>onNavigate('map')}><MapIcon size={18} aria-hidden="true"/>Open the full map</button>
+   </>}>
+   {card&&<div className="home-card" aria-live="polite">
        <div className="home-card-top"><span className="home-card-kind"><i style={{background:`var(--color-category-${categorySlot(card.category)})`}} aria-hidden="true"/>{card.category}</span><span className="mono">{dayWord(card.created_at,now)}</span></div>
        <p className="home-card-time mono">{clock(card.created_at)}</p>
        <p className="home-card-issue">{card.title}</p>
@@ -80,15 +55,12 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
         :<button type="button" className="home-card-go" onClick={()=>onOpen(card.id)}>Open the report</button>}
        </div>
        <div className="home-card-foot">
-        <button type="button" className="home-card-step" aria-label="Previous report" onClick={()=>step(-1)} disabled={shown.length<2}><ChevronLeft size={18}/></button>
+        <button type="button" className="home-card-step" aria-label="Previous report" onClick={()=>step(-1)} disabled={mine.length<2}><ChevronLeft size={18}/></button>
         <span className={'pill '+statusColor(card)}>{plainStatus(card)}</span>
-        <button type="button" className="home-card-step" aria-label="Next report" onClick={()=>step(1)} disabled={shown.length<2}><ChevronRight size={18}/></button>
+        <button type="button" className="home-card-step" aria-label="Next report" onClick={()=>step(1)} disabled={mine.length<2}><ChevronRight size={18}/></button>
        </div>
-      </div>
-     </HeroMap>}
-    </div>
-   </div>
-  </section>
+      </div>}
+  </HomeHero>
 
   <section className="home-section" aria-labelledby="go-title">
    <h2 id="go-title" className="home-kicker">What do you want to do?</h2>

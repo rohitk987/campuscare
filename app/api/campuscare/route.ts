@@ -70,10 +70,13 @@ export async function GET(request:Request){try{
  const orgId=url.searchParams.get('org')||'',{member}=await membership(orgId);
  if(op==='workspace'){
   const {sites,buildings,rows,org}=await scoped(orgId,member,user);const buildingIds=new Set(buildings.map(b=>b.id));
-  const locations=(await all<Location>('SELECT id,org_id,building_id,floor,name,private,kind,faculty_only FROM locations WHERE org_id=? AND archived=0',orgId)).filter(l=>buildingIds.has(l.building_id)&&(member.role==='admin'||member.faculty||!l.faculty_only));
-  const visibleFloors=new Set(locations.map(l=>JSON.stringify([l.building_id,l.floor])));
+  const activeLocations=(await all<Location>('SELECT id,org_id,building_id,floor,name,private,kind,faculty_only FROM locations WHERE org_id=? AND archived=0',orgId)).filter(l=>buildingIds.has(l.building_id));
+  const locations=activeLocations.filter(l=>member.role==='admin'||member.faculty||!l.faculty_only);
+  const floorKey=(buildingId:string,name:string)=>JSON.stringify([buildingId,name]);
+  const occupiedFloors=new Set(activeLocations.map(l=>floorKey(l.building_id,l.floor)));
+  const visibleFloors=new Set(locations.map(l=>floorKey(l.building_id,l.floor)));
   const floors=(await all<Floor>('SELECT f.* FROM floors f JOIN buildings b ON b.id=f.building_id WHERE b.org_id=?',orgId))
-   .filter(f=>buildingIds.has(f.building_id)&&(member.role==='admin'||visibleFloors.has(JSON.stringify([f.building_id,f.name]))));
+   .filter(f=>{const key=floorKey(f.building_id,f.name);return buildingIds.has(f.building_id)&&(visibleFloors.has(key)||!occupiedFloors.has(key));});
   const visibleTicketIds=new Set(rows.map(t=>t.id));
   // Scores use the full record; only the score, its band and photo availability leave the server here.
   const analysis=await analyseWorkspace(orgId,org,rows,buildings,[]);
