@@ -1,15 +1,15 @@
 'use client';
 
 import {useEffect, useMemo, useRef, useState, type PointerEvent} from 'react';
-import {Box, ChevronLeft, ChevronRight, MapPin, Minus, Plus, RotateCcw} from 'lucide-react';
+import {ChevronLeft, ChevronRight, MapPin, Minus, Plus, RotateCcw} from 'lucide-react';
 import {landscape, mainRoad, roads} from '@/lib/bmsit-landmarks';
 import {mapOutline, type MapPoint} from '@/lib/footprints';
-import type {Building} from '@/lib/models';
+import {buildingOf} from './home-data';
+import type {Complaint, Workspace} from '@/lib/models';
 
 type Point = readonly [x: number, y: number];
 type Block = {id: string; name: string; height: number; levels?: number; rings: readonly (readonly Point[])[]; roof: string; wall: string; detail: string};
 type Screen = {x: number; y: number; depth: number};
-type ReportPin = {title: string; building: Building|undefined};
 type PinGroup = {name: string; point: Point; height: number; indices: number[]};
 const HOME_ANGLE = -0.36;
 const W = 740, H = 435;
@@ -94,9 +94,11 @@ function solarRows(ring:readonly Point[]) {
 
 const hostelPanels=new Map(blocks.filter(b=>b.id.startsWith('hostel-')).map(b=>[b.id,solarRows(b.rings[0])]));
 
-function groupReportPins(reports: ReportPin[]) {
+function groupReportPins(workspace: Workspace, reports: Complaint[]) {
  const groups=new Map<string,PinGroup>();
- reports.forEach(({building},index)=>{
+ const buildings=new Map(workspace.buildings.map(building=>[building.id,building]));
+ reports.forEach((report,index)=>{
+  const building=buildings.get(buildingOf(report,workspace)??'');
   if(!building)return;
   const block=blocks.find(candidate=>candidate.id===building.footprint_key);
   const point=block?average(block.rings[0]):building.latitude!=null&&building.longitude!=null?toLocal([building.latitude,building.longitude]):null;
@@ -109,19 +111,15 @@ function groupReportPins(reports: ReportPin[]) {
  return [...groups.entries()];
 }
 
-type Props = {labelledBy: string; reports: ReportPin[]; selectedReport: number; onSelectReport: (index:number)=>void};
+type Props = {labelledBy?: string; workspace: Workspace; reports: Complaint[]; selectedReport: number; onSelectReport: (index:number)=>void};
 
-export default function CampusModel({labelledBy,reports,selectedReport,onSelectReport}:Props){
- const [interactive,setInteractive]=useState(false);
+export default function CampusModel({labelledBy,workspace,reports,selectedReport,onSelectReport}:Props){
  const [angle,setAngle]=useState(HOME_ANGLE);
- const [top,setTop]=useState(false);
  const [selected,setSelected]=useState('');
  const [zoom,setZoom]=useState(1);
  const [sceneWidth,setSceneWidth]=useState(W);
- const rotateLeft=useRef<HTMLButtonElement>(null);
  const drawing=useRef<SVGSVGElement>(null);
  const gesture=useRef<{x:number;angle:number;moved:boolean}|null>(null);
- useEffect(()=>{if(interactive)rotateLeft.current?.focus();},[interactive]);
  useEffect(()=>{
   const svg=drawing.current;
   if(!svg)return;
@@ -160,13 +158,13 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
    svg.removeEventListener('touchcancel',pinch);
   };
  },[]);
- const reportPins=useMemo(()=>groupReportPins(reports),[reports]);
+ const reportPins=useMemo(()=>groupReportPins(workspace,reports),[workspace,reports]);
  const selectedPin=reportPins.find(([,pin])=>pin.indices.includes(selectedReport))?.[1];
  const active=blocks.find(block=>block.id===selected);
- const c=Math.cos(angle),s=Math.sin(angle),scale=top ? .88 : 1.23,pitch=top ? 1 : 0.66;
+ const c=Math.cos(angle),s=Math.sin(angle),scale=1.23,pitch=0.66;
  const project=([x,y]:Point,z=0):Screen=>{
   const depth=x*s-y*c;
-  return {x:W/2+(x*c+y*s)*scale,y:H/2+(depth*pitch-z*(top?0:0.96))*scale,depth};
+  return {x:W/2+(x*c+y*s)*scale,y:H/2+(depth*pitch-z*0.96)*scale,depth};
  };
  const target=active?project(average(active.rings[0]),active.height/2):selectedPin?project(selectedPin.point,selectedPin.height):null;
  const focus=target&&zoom>1?target:{x:W/2,y:H/2};
@@ -203,7 +201,7 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
  }
  const groups=blocks.map(block=>({block,depth:project(average(block.rings[0])).depth})).sort((a,b)=>a.depth-b.depth);
  function pointerDown(event:PointerEvent<SVGSVGElement>){
-  if(!interactive||top||event.button!==0||!event.isPrimary)return;
+  if(event.button!==0||!event.isPrimary)return;
   gesture.current={x:event.clientX,angle,moved:false};
  }
  function pointerMove(event:PointerEvent<SVGSVGElement>){
@@ -214,14 +212,8 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
   setAngle(gesture.current.angle+delta/145);
  }
  function pointerEnd(){gesture.current=null;}
- const actions=interactive?<div className="campus-model-controls" role="group" aria-label="Map view controls">
-  <button ref={rotateLeft} type="button" aria-label="Rotate left" disabled={top} onClick={()=>setAngle(a=>a-Math.PI/8)}><ChevronLeft size={18}/></button>
-  <button type="button" aria-label="Rotate right" disabled={top} onClick={()=>setAngle(a=>a+Math.PI/8)}><ChevronRight size={18}/></button>
-  <button type="button" aria-pressed={top} onClick={()=>{setTop(value=>!value);setAngle(top?HOME_ANGLE:0);}}>{top?'3D view':'Top view'}</button>
-  <button type="button" aria-label="Reset campus view" onClick={()=>{setTop(false);setAngle(HOME_ANGLE);setSelected('');setZoom(1);}}><RotateCcw size={16}/></button>
- </div>:<button className="campus-model-start" type="button" onClick={()=>setInteractive(true)}><Box size={17} aria-hidden="true"/> Explore in 3D</button>;
- return <figure className="campus-model" aria-labelledby={labelledBy}>
-  <div className={'campus-model-scene'+(interactive&&!top?' can-rotate':'')}>
+ return <figure className="campus-model" aria-labelledby={labelledBy} aria-label={labelledBy?undefined:'3D campus map'}>
+  <div className="campus-model-scene">
    <svg ref={drawing} viewBox={viewBox} role="img" aria-label="Campus model showing BSN Block, Lab Block, Academic Block and the sports ground"
     onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onPointerLeave={pointerEnd}>
     <polygon points={coords(campus,-7)} fill="#98a79a" transform="translate(0 4)"/>
@@ -238,7 +230,7 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
     </g>)}
     <polygon points={coords(scenery.woodland)} fill="#9cae83"/>
     <polygon points={coords(scenery.court)} fill="#728da3" stroke="#f5ebcf" strokeWidth="1.3"/>
-    {groups.map(({block})=><path key={block.id} d={path(block.rings)} fillRule="evenodd" fill="#263c3b" opacity=".16" transform={top?undefined:`translate(${block.height*.42} ${block.height*.26})`}/>)}
+    {groups.map(({block})=><path key={block.id} d={path(block.rings)} fillRule="evenodd" fill="#263c3b" opacity=".16" transform={`translate(${block.height*.42} ${block.height*.26})`}/>)}
     {trees.map((p,i)=>{
      const base=project(p),canopy=project(p,3.4+(i%5)*.6);
      return <g key={i}><ellipse cx={base.x+2} cy={base.y+2} rx="4" ry="2.6" fill="#415844" opacity=".2"/>
@@ -248,7 +240,7 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
     {groups.map(({block})=>{
      const {height,rings,id}=block;
      const ringSkip=(ring:readonly Point[],inner:number)=>area(ring)*(inner?-1:1);
-     const faces=top?[]:rings.flatMap((ring,index)=>ring.map((a,i)=>{
+     const faces=rings.flatMap((ring,index)=>ring.map((a,i)=>{
       const b=ring[(i+1)%ring.length];
       const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
       const facing=(dy*s+dx*c)*Math.sign(ringSkip(ring,index));
@@ -256,7 +248,7 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
      })).filter(face=>face.facing>0).sort((a,b)=>a.depth-b.depth);
      const at=average(rings[0]),lamp=project(at,height);
      const skylight:Point[]=[[at[0]-6,at[1]-6],[at[0]+6,at[1]-6],[at[0]+6,at[1]+6],[at[0]-6,at[1]+6]];
-     return <g key={id} className={interactive?'campus-model-building':undefined} onClick={()=>{if(interactive)setSelected(id);}}>
+     return <g key={id} className="campus-model-building" onClick={()=>setSelected(id)}>
       {faces.map(({a,b,length,facing},i)=>{
        const base=project(a),end=project(b),up=project(a,height);
        const stories=block.levels??Math.max(1,Math.round(height/3.4)),windows=Math.min(18,Math.floor(length/3));
@@ -294,19 +286,22 @@ export default function CampusModel({labelledBy,reports,selectedReport,onSelectR
      </button>;
     })}
    </div>}
-   {top&&<span className="campus-model-north" aria-hidden="true">↑ N</span>}
   </div>
   <div className="campus-model-toolbar">
-   {actions}
+   <div className="campus-model-controls" role="group" aria-label="Map view controls">
+    <button type="button" aria-label="Rotate left" onClick={()=>setAngle(value=>value-Math.PI/8)}><ChevronLeft size={18}/></button>
+    <button type="button" aria-label="Rotate right" onClick={()=>setAngle(value=>value+Math.PI/8)}><ChevronRight size={18}/></button>
+    <button type="button" aria-label="Reset campus view" onClick={()=>{setAngle(HOME_ANGLE);setSelected('');setZoom(1);}}><RotateCcw size={16}/></button>
+   </div>
    <div className="campus-model-controls campus-model-zoom" role="group" aria-label="Map zoom controls">
     <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom<=MIN_ZOOM} onClick={()=>setZoom(value=>clampZoom(value/ZOOM_STEP))}><Minus size={18}/></button>
     <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom>=MAX_ZOOM} onClick={()=>setZoom(value=>clampZoom(value*ZOOM_STEP))}><Plus size={18}/></button>
    </div>
   </div>
-  {interactive&&<div className="campus-model-places" aria-label="Explore a building">
+  <div className="campus-model-places" aria-label="Explore a building">
    {mainChoices.map(id=><button key={id} type="button" aria-pressed={selected===id} onClick={()=>setSelected(id)}>{id==='hostel-north'?'Boys’ hostel':blocks.find(b=>b.id===id)?.name}</button>)}
-  </div>}
-  {interactive&&active&&<p className="campus-model-detail" aria-live="polite">{active.detail}</p>}
+  </div>
+  {active&&<p className="campus-model-detail" aria-live="polite">{active.detail}</p>}
   {reports[selectedReport]&&!selectedPin&&<p className="campus-model-detail muted">The selected report’s building is outside the mapped campus or has no saved location.</p>}
   <figcaption>Mapped footprints · estimated elevations · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a></figcaption>
  </figure>;

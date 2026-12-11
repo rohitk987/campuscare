@@ -165,3 +165,43 @@ test('only admins see and can reopen Report statistics',async()=>{
   assert.equal(saved,'overview:all',role);
  }
 });
+
+test('browser history restores workspace pages, selected tabs, and complaint details',async()=>{
+ globalThis.window.scrollTo=()=>{};
+ const entries=[null];
+ let position=0;
+ const activate=offset=>{
+  position+=offset;
+  listeners.get('popstate')();
+ };
+ globalThis.window.history={
+  get state(){return entries[position];},
+  replaceState(state){entries[position]=state;},
+  pushState(state){entries.splice(position+1);entries.push(state);position++;},
+  back(){activate(-1);},
+  forward(){activate(1);},
+ };
+ const header=()=>find(tree,node=>node.type?.name==='AppHeader').props;
+ const ticket=()=>find(tree,node=>node.type?.name==='TicketSheet');
+ await flush();
+ header().onNavigate('complaints:mine');await flush();
+ header().onNavigate('map');await flush();
+ assert.equal(header().current,'map');
+ window.history.back();await flush();
+ assert.equal(header().current,'complaints:mine');
+ window.history.back();await flush();
+ assert.equal(header().current,'overview');
+ header().onNavigate('complaints');await flush();
+ const search=()=>find(tree,node=>node.props?.['aria-label']==='Search complaints');
+ search().props.onChange({target:{value:'Private'}});await flush();
+ find(tree,node=>node.type?.name==='ComplaintTable').props.open('private');await flush();
+ assert.equal(ticket().props.id,'private');
+ window.history.back();await flush();
+ assert.equal(ticket(),null);
+ assert.equal(search().props.value,'Private');
+ window.history.forward();await flush();
+ assert.equal(ticket().props.id,'private');
+ ticket().props.onClose();await flush();
+ assert.equal(ticket(),null);
+ assert.equal(header().current,'complaints');
+});
