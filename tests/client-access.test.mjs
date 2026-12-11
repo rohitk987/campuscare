@@ -49,7 +49,7 @@ const bundle=await build({entryPoints:['app/campuscare.tsx'],bundle:true,write:f
   if(args.path==='./app-header')return {contents:"export default function AppHeader(){return null;}"};
   if(args.path==='./home-staff')return {contents:"export default function StaffHome(){return null;}"};
   if(args.path==='./home-student')return {contents:"export default function StudentHome(){return null;}"};
-  if(args.path==='./more-pages')return {contents:placeholders(['HelpPage','MapPage','ProfilePage','UpdatesPage'])};
+  if(args.path==='./more-pages')return {contents:placeholders(['HelpPage','ProfilePage','UpdatesPage'])};
   if(args.path==='./scroll-feel')return {contents:"export function useScrollFeel(){}"};
   if(args.path==='./qr-labels')return {contents:"export default function QrLabels(){return null;}"};
   return {contents:placeholders(uiNames)+"\nexport const toast={success(){},error:message=>globalThis.__campuscareClientTest.toastError(message)};"};
@@ -91,11 +91,11 @@ test('refresh restores the active view for this account and role only',async()=>
  await flush();
  find(tree,node=>node.type?.name==='AppHeader').props.onNavigate('map');
  await flush();
- assert.ok(find(tree,node=>node.type?.name==='MapPage'));
+ assert.ok(find(tree,node=>node.type?.name==='UpdatesPage'));
  for(const hook of hooks)hook?.cleanup?.();
  hooks=[];effects=[];dirty=true;
  await flush();
- assert.ok(find(tree,node=>node.type?.name==='MapPage'));
+ assert.ok(find(tree,node=>node.type?.name==='UpdatesPage'));
  visitor=copy(student);listeners.get('focus')();await flush();
  assert.ok(find(tree,node=>node.type?.name==='StudentHome'));
  find(tree,node=>node.type?.name==='AppHeader').props.onNavigate('repairs');
@@ -185,8 +185,8 @@ test('browser history restores workspace pages, selected tabs, and complaint det
  const ticket=()=>find(tree,node=>node.type?.name==='TicketSheet');
  await flush();
  header().onNavigate('complaints:mine');await flush();
- header().onNavigate('map');await flush();
- assert.equal(header().current,'map');
+ header().onNavigate('updates');await flush();
+ assert.equal(header().current,'updates');
  window.history.back();await flush();
  assert.equal(header().current,'complaints:mine');
  window.history.back();await flush();

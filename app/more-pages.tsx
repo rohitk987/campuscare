@@ -1,56 +1,49 @@
 'use client';
 import UrgentHelp from './urgent-help';
-import {useState} from 'react';
-import {Bell,Camera,ChevronLeft,ChevronRight,Hammer,LogOut,SearchCheck,ShieldAlert} from 'lucide-react';
-import CampusModel from './campus-model';
+import {Bell,Camera,Hammer,LogOut,SearchCheck,ShieldAlert} from 'lucide-react';
 import BmsitInformation from './bmsit-information';
-import {Track} from './home-student';
-import {CategoryChip,Empty,ThemeToggle,categorySlot,initials} from './ui';
+import {CategoryChip,Empty,ThemeToggle,initials} from './ui';
 import {categories,statusColor,statusLabel} from '@/lib/domain';
-import {buildingOf,clock,dayWord,isOpen,newestFirst,plainStatus,useNow,weather} from './home-data';
-import type {CampusIdentity,Organisation,Workspace} from '@/lib/models';
+import {clock,dayWord,needsReview,plainStatus,useNow} from './home-data';
+import type {CampusIdentity,Complaint,Organisation,Workspace} from '@/lib/models';
 
-/** Every open report on the campus map, and each building's "weather" beside it. */
-export function MapPage({ws,onOpen}:{ws:Workspace;onOpen:(id:string)=>void}){
- const now=useNow();
- const [picked,setPicked]=useState(0);
- const open=ws.tickets.filter(isOpen).sort(newestFirst),index=Math.min(picked,Math.max(0,open.length-1)),card=open[index];
- const blocks=ws.buildings.map(b=>{const count=ws.tickets.filter(t=>isOpen(t)&&buildingOf(t,ws)===b.id).length;return {id:b.id,name:b.name,count,...weather(count)};}).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name));
- const step=(by:number)=>setPicked((index+by+open.length)%open.length);
- return <div className="map-page">
-  <div className="map-page-map">
-   <CampusModel workspace={ws} reports={open} selectedReport={index} onSelectReport={setPicked}/>
-  </div>
-  <aside className="map-page-side" aria-labelledby="sky-title">
-    {card?<div className="home-card" aria-live="polite">
-     <div className="home-card-top"><span className="home-card-kind"><i style={{background:`var(--color-category-${categorySlot(card.category)})`}} aria-hidden="true"/>{card.category}</span><span className="mono">{dayWord(card.created_at,now)}</span></div>
-     <p className="home-card-time mono">{clock(card.created_at)}</p>
-     <p className="home-card-issue">{card.title}</p>
-     <p className="home-card-place">{card.building}, {card.room}</p>
-     <Track t={card}/>
-     <div className="home-card-foot">
-      <button type="button" className="home-card-step" aria-label="Previous report" onClick={()=>step(-1)} disabled={open.length<2}><ChevronLeft size={18}/></button>
-      <button type="button" className="home-card-go" onClick={()=>onOpen(card.id)}>Open it</button>
-      <button type="button" className="home-card-step" aria-label="Next report" onClick={()=>step(1)} disabled={open.length<2}><ChevronRight size={18}/></button>
-     </div>
-    </div>:<div className="home-card is-quiet"><p className="home-card-issue">No open reports.</p><p className="home-card-place">There are no open issues visible to you on this map.</p></div>}
+type Update = {id:string; ticket:Complaint; at:number; message:string; unread:boolean};
 
-   <h2 id="sky-title">Building by building</h2>
-   {blocks.length?<ul>{blocks.map(b=><li key={b.id}><i className={'home-sky is-'+b.tone} aria-hidden="true"/><span><b>{b.name}</b><small>{b.count?`${b.count} open ${b.count===1?'report':'reports'}`:'Nothing open'}</small></span><span className="home-panel-word">{b.word}</span></li>)}</ul>:<Empty title="No buildings yet">An administrator adds buildings under Locations.</Empty>}
-   <p className="footnote">Clear means nothing is open, mostly clear one report, cloudy two or three, and stormy four or more. Reporters’ names never appear on the map.</p>
-  </aside>
- </div>;
-}
-
-/** Updates on the reports this person made or follows, newest first. */
 export function UpdatesPage({ws,onOpen}:{ws:Workspace;onOpen:(id:string)=>void}){
  const now=useNow();
- if(!ws.notifications.length)return <Empty title="No updates yet">When staff check, assign or fix one of your reports, it shows up here.</Empty>;
- return <ul className="updates-list">{ws.notifications.map(n=>{const t=ws.tickets.find(ticket=>ticket.id===n.complaint_id);return <li key={n.id}><button type="button" onClick={()=>onOpen(n.complaint_id)}>
-  <span className="updates-when mono">{dayWord(n.created_at,now)}<b>{clock(n.created_at)}</b></span>
-  <span className="updates-what"><span className={n.read_at?'':'is-new'}>{n.message}</span>{t&&<small>{t.title} · {t.building} · <span className="mono">{t.ticket_no}</span></small>}</span>
-  {t&&<span className={'pill '+statusColor(t)}>{t.own?plainStatus(t):statusLabel(t)}</span>}
- </button></li>;})}</ul>;
+ const tickets=new Map(ws.tickets.map(ticket=>[ticket.id,ticket]));
+ const followed=new Set(ws.following);
+ const {role,id:memberId}=ws.member;
+ const latestNotice=new Map<string,number>();
+ const updates:Update[]=[];
+
+ // Keep original notification history for reports this account can view.
+ for(const notice of ws.notifications){
+  const ticket=tickets.get(notice.complaint_id);
+  if(!ticket)continue;
+  latestNotice.set(ticket.id,Math.max(latestNotice.get(ticket.id)??0,notice.created_at));
+  updates.push({id:'notice-'+notice.id,ticket,at:notice.created_at,message:notice.message,unread:!notice.read_at});
+ }
+
+ for(const ticket of ws.tickets){
+  const personal=ticket.own||followed.has(ticket.id);
+  const work=role==='admin'||(role==='verifier'&&needsReview(ticket))||(role==='technician'&&ticket.assignee_id===memberId);
+  const at=Math.max(ticket.created_at,ticket.updated_at||0);
+  if((personal||work)&&at>(latestNotice.get(ticket.id)??0)){
+   updates.push({id:'report-'+ticket.id,ticket,at,message:ticket.title,unread:false});
+  }
+ }
+
+ if(!updates.length)return <Empty title="No updates yet">Report activity relevant to your role will appear here.</Empty>;
+ return <ul className="updates-list">{updates.sort((a,b)=>b.at-a.at).slice(0,30).map(({id,ticket,at,message,unread})=><li key={id}>
+  <button type="button" onClick={()=>onOpen(ticket.id)}>
+   <span className="updates-when mono">{dayWord(at,now)}<b>{clock(at)}</b></span>
+   <span className="updates-what"><span className={unread?'is-new':''}>{message}</span>
+    <small>{message!==ticket.title&&ticket.title+' · '}{ticket.building} · <span className="mono">{ticket.ticket_no}</span></small>
+   </span>
+   <span className={'pill '+statusColor(ticket)}>{ticket.own?plainStatus(ticket):statusLabel(ticket)}</span>
+  </button>
+ </li>)}</ul>;
 }
 
 const EXAMPLES:Record<string,string>={Electrical:'Fans, lights, switches, sockets',Plumbing:'Taps, leaks, blocked washrooms',Furniture:'Benches, desks, chairs, doors','Classroom technology':'Projectors, smart boards, mics','Drinking water':'Water coolers and RO units',Appliances:'Washing machines, geysers',Lifts:'Stuck, noisy or jerky lifts','Gym equipment':'Machines, benches, weights',Other:'Anything else that’s broken'};

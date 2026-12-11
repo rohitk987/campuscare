@@ -1,7 +1,7 @@
 'use client';
 import UrgentHelp from './urgent-help';
 import {useState} from 'react';
-import {ArrowRight,Bell,BookOpen,Camera,ChevronLeft,ChevronRight,CircleCheck,ListChecks,Map as MapIcon,Phone,ShieldAlert,UserRound} from 'lucide-react';
+import {ArrowRight,Bell,BookOpen,Camera,ChevronLeft,ChevronRight,CircleCheck,ListChecks,Phone,ShieldAlert,UserRound} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import HomeHero from './home-hero';
 import {categorySlot} from './ui';
@@ -28,8 +28,6 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
  const tiles:Tile[]=[
   {key:'report',title:'Report an issue',text:'Stand there, snap a photo, send. It takes a minute.',icon:Camera,go:onReport,dark:true},
   {key:'mine',title:'My reports',text:mine.length?`Track ${mine.length===1?'your report':`all ${numberWord(mine.length).toLowerCase()} of yours`}, step by step.`:'Everything you report shows up here.',icon:ListChecks,go:()=>onNavigate('complaints','mine'),badge:mine.length||undefined},
-  {key:'map',title:'Campus map',text:'What’s broken where, block by block.',icon:MapIcon,go:()=>onNavigate('map')},
-  {key:'updates',title:'Updates',text:unread?`${numberWord(unread)} new since you last looked.`:'News on your reports, as it happens.',icon:Bell,go:()=>onNavigate('updates'),badge:unread||undefined},
   {key:'confirm',title:'Confirm a fix',text:confirm.length?`${confirm[0].title}. Is it working now?`:'Nothing to confirm right now.',icon:CircleCheck,go:()=>confirm.length?onOpen(confirm[0].id):onNavigate('complaints','mine'),badge:confirm.length||undefined},
   {key:'help',title:'How it works',text:'What you can report and what each status means.',icon:BookOpen,go:()=>onNavigate('help')},
   {key:'contacts',title:'Contacts',text:'College office, hostel, IT and the helpline.',icon:Phone,go:()=>onNavigate('help','contacts')},
@@ -41,7 +39,7 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
   <HomeHero orgName={org.name} now={now} headline={`Hi, ${firstName(user.name)}.`} lead={lead}
    workspace={ws} reports={mine} selected={index} onSelect={setPicked} actions={<>
     <button type="button" className="home-button is-primary" onClick={onReport}><Camera size={18} aria-hidden="true"/>Report an issue</button>
-    <button type="button" className="home-button" onClick={()=>onNavigate('map')}><MapIcon size={18} aria-hidden="true"/>Open the full map</button>
+    <button type="button" className="home-button" onClick={()=>onNavigate('updates')}><Bell size={18} aria-hidden="true"/>View updates{unread>0&&` (${unread})`}</button>
    </>}>
    {card&&<div className="home-card" aria-live="polite">
        <div className="home-card-top"><span className="home-card-kind"><i style={{background:`var(--color-category-${categorySlot(card.category)})`}} aria-hidden="true"/>{card.category}</span><span className="mono">{dayWord(card.created_at,now)}</span></div>
@@ -82,8 +80,8 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
     {ws.notifications.length?<ul>{ws.notifications.slice(0,3).map(n=><li key={n.id}><button type="button" onClick={()=>onOpen(n.complaint_id)}><span className="mono home-panel-time">{when(n.created_at)}</span><span><b className={n.read_at?'':'is-new'}>{n.message}</b></span></button></li>)}</ul>:<p className="home-empty">News on your reports will appear here.</p>}
    </section>
    <section className="home-panel" aria-labelledby="panel-campus">
-    <div className="home-panel-head"><h2 id="panel-campus">Campus right now</h2><button type="button" className="button-link" onClick={()=>onNavigate('map')}>Open the map</button></div>
-    {blocks.length?<ul>{blocks.map(b=><li key={b.id}><button type="button" onClick={()=>onNavigate('map')}><i className={'home-sky is-'+b.tone} aria-hidden="true"/><span><b>{b.name}</b><small>{b.open?`${b.open} open ${b.open===1?'report':'reports'}`:'Nothing open'}</small></span><span className="home-panel-word">{b.word}</span></button></li>)}</ul>:<p className="home-empty">Buildings appear here once they’re set up.</p>}
+    <div className="home-panel-head"><h2 id="panel-campus">Campus right now</h2></div>
+    {blocks.length?<ul>{blocks.map(b=><li key={b.id} className="home-panel-building"><i className={'home-sky is-'+b.tone} aria-hidden="true"/><span><b>{b.name}</b><small>{b.open?`${b.open} open ${b.open===1?'report':'reports'}`:'Nothing open'}</small></span><span className="home-panel-word">{b.word}</span></li>)}</ul>:<p className="home-empty">Buildings appear here once they’re set up.</p>}
    </section>
   </section>
 
