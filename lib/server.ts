@@ -60,7 +60,7 @@ export function mutateRequest(request:Request){const origin=request.headers.get(
 export function safeError(error:unknown){if(error instanceof HttpError)return Response.json({error:error.message,...(error.code?{code:error.code}:{})},{status:error.status,headers:{'Cache-Control':'no-store'}});console.error('CampusCare request failed',error instanceof Error?error.message:'Unknown error');return Response.json({error:'We could not complete this request. Your changes were not confirmed; please retry.'},{status:500});}
 export async function ticketAccess(orgId:string,id:string){
  const {user,member}=await membership(orgId);
- const ticket=await one<Complaint & {faculty_only:number}>('SELECT c.*, l.faculty_only,l.name room,l.floor,b.name building,s.name site FROM complaints c JOIN locations l ON l.id=c.location_id AND l.org_id=c.org_id JOIN buildings b ON b.id=l.building_id AND b.org_id=l.org_id JOIN sites s ON s.id=c.site_id AND s.org_id=c.org_id WHERE c.id=? AND c.org_id=?',id,orgId);
+ const ticket=await one<Complaint & {faculty_only:number}>('SELECT c.*, l.faculty_only,l.name room,l.floor,b.name building,s.name site FROM complaints c JOIN locations l ON l.id=c.location_id AND l.org_id=c.org_id JOIN buildings b ON b.id=l.building_id AND b.org_id=l.org_id JOIN sites s ON s.id=c.site_id AND s.org_id=c.org_id WHERE c.id=? AND c.org_id=? AND c.deleted_at IS NULL',id,orgId);
  if(!ticket)throw new HttpError(404,'Complaint not found.');
  siteAccess(member,ticket.site_id);
  const own=ticket.reporter_id===user.userId;

@@ -1,5 +1,6 @@
 import {mapOutline,outlineCentre} from './footprints';
 import {distance} from './domain';
+import {numberedFloorName} from './facilities';
 
 export type CampusBuilding={
  key:string;name:string;aliases:readonly string[];latitude:number|null;longitude:number|null;
@@ -16,17 +17,15 @@ export function mappedBoundary(key:string){
 
 export const BMSIT_SITE_DEFAULT={name:'BMSIT campus',...mappedBoundary('bmsit-campus')};
 
-const ordinal=(n:number)=>`${n}${n===1?'st':n===2?'nd':n===3?'rd':'th'} floor`;
-const upTo=(top:number)=>['Ground floor',...Array.from({length:top},(_,index)=>ordinal(index+1))];
 /** A building of `count` floors, counting the ground floor: 6 floors run from the ground floor to the 5th. */
-const floorsOf=(count:number)=>upTo(count-1);
+const floorsOf=(count:number)=>Array.from({length:count},(_,index)=>numberedFloorName(index));
 const namedOutline=(key:string,name:string,aliases:string[],count:number):CampusBuilding=>({
  key,name,aliases,...mappedBoundary(key),outlineKey:key,floors:floorsOf(count),
 });
 
 export const CAMPUS_BUILDINGS:readonly CampusBuilding[]=[
  namedOutline('bsn','BSN Block',['BSN','BS Narayan Block','B S Narayan Block'],6),
- namedOutline('lab','Lab Block (CV Raman Block)',['Lab Block','Laboratory Block','CV Raman Block','C V Raman Block'],6),
+ namedOutline('lab','Lab Block (CV Raman Block)',['Lab Block','Laboratory Block','CV Raman Block','C V Raman Block','CV Raman Block (Lab Block)'],6),
  namedOutline('academic','Academic Block',['Main Block','Main Academic Block'],4),
  namedOutline('sjb','SJB Block',['SJB','Silver Jubilee Block','Silver Jubilee Wing','SJ Block'],5),
  {key:'academic-extension',name:'Extended Academic Block',aliases:['Extended Academic'],latitude:null,longitude:null,radius:35,floors:[]},

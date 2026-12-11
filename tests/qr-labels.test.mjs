@@ -43,7 +43,7 @@ test('from a building card every room in that building starts ticked',()=>{
  assert.equal(findAll(node=>node.type==='portal').length,1);
 });
 
-test('from Add rooms only the chosen rooms start ticked, and the rest can still be added',()=>{
+test('only the chosen rooms start ticked, and the rest can still be added',()=>{
  open(['bsn-302']);
  assert.deepEqual(ticked(),['BSN 302']);assert.equal(text(printButton().props.children),'Print 1 label');
  findAll(node=>node.type==='label').find(label=>text(label.props.children[1])==='BSN 301').props.children[0].props.onChange();

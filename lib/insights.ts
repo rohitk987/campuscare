@@ -37,10 +37,10 @@ export async function analyseWorkspace(orgId: string, org: Pick<Organisation, 'r
  const [evidence, followers, duplicates, history, loads, resolved] = await Promise.all([
   all<EvidenceRow>('SELECT id,latitude,longitude,photo_hash,image_key IS NOT NULL has_photo FROM report_sessions WHERE org_id=? AND id IN (SELECT value FROM json_each(?))', orgId, sessions),
   all<CountRow>('SELECT complaint_id id,COUNT(*) n FROM followers WHERE org_id=? AND complaint_id IN (SELECT value FROM json_each(?)) GROUP BY complaint_id', orgId, ids),
-  all<CountRow>('SELECT duplicate_id id,COUNT(*) n FROM complaints WHERE org_id=? AND duplicate_id IN (SELECT value FROM json_each(?)) GROUP BY duplicate_id', orgId, ids),
-  all<HistoryRow>("SELECT reporter_id,SUM(verification='verified') verified,SUM(verification='not_confirmed') rejected FROM complaints WHERE org_id=? GROUP BY reporter_id", orgId),
-  all<LoadRow>("SELECT assignee_id,COUNT(*) open FROM complaints WHERE org_id=? AND assignee_id IS NOT NULL AND status IN ('assigned','in_progress','on_hold') GROUP BY assignee_id", orgId),
-  all<ResolvedRow>("SELECT assignee_id,category,COUNT(*) n FROM complaints WHERE org_id=? AND assignee_id IS NOT NULL AND status IN ('resolved','closed') GROUP BY assignee_id,category", orgId),
+  all<CountRow>('SELECT duplicate_id id,COUNT(*) n FROM complaints WHERE org_id=? AND deleted_at IS NULL AND duplicate_id IN (SELECT value FROM json_each(?)) GROUP BY duplicate_id', orgId, ids),
+  all<HistoryRow>("SELECT reporter_id,SUM(verification='verified') verified,SUM(verification='not_confirmed') rejected FROM complaints WHERE org_id=? AND deleted_at IS NULL GROUP BY reporter_id", orgId),
+  all<LoadRow>("SELECT assignee_id,COUNT(*) open FROM complaints WHERE org_id=? AND deleted_at IS NULL AND assignee_id IS NOT NULL AND status IN ('assigned','in_progress','on_hold') GROUP BY assignee_id", orgId),
+  all<ResolvedRow>("SELECT assignee_id,category,COUNT(*) n FROM complaints WHERE org_id=? AND deleted_at IS NULL AND assignee_id IS NOT NULL AND status IN ('resolved','closed') GROUP BY assignee_id,category", orgId),
  ]);
  const bySession = new Map(evidence.map(e => [e.id, e])), byBuilding = new Map(buildings.map(b => [b.name + '|' + b.site_id, b]));
  const followerCount = new Map(followers.map(r => [r.id, r.n])), duplicateCount = new Map(duplicates.map(r => [r.id, r.n]));

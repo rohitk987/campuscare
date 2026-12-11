@@ -12,7 +12,7 @@ Each room or area in CampusCare can have a printed QR code by its door. Scanning
 
 ## Adding rooms and printing as you go
 
-Admins survey the campus with **Locations → Add rooms**, at the top of the page. These BMSIT defaults are available when setting up a building:
+These BMSIT floor presets are available under **Locations → Add building or zone**.
 
 | Building | Floors |
 | --- | --- |
@@ -24,23 +24,15 @@ Admins survey the campus with **Locations → Add rooms**, at the top of the pag
 
 Floor counts include the ground floor, as the pilot's main admin gave them. BSN Block's matches Seminar Hall 510 on its 5th floor, in the college's newsletters. SJB Block is placed at the Silver Jubilee wing beside the Academic Block on the campus map. You can add or rename floors in Locations when the campus layout changes.
 
-1. Choose the **Building** and the **Floor**.
-2. Type the **Room number or name**, for example `301` or `Charles Babbage Lab`, and choose **Add room**. Turn on **Private area** first for washrooms, hostel rooms and the like; it switches off again after each room.
-3. Choose **Print its QR code** to print that room's label straight away, or use the floor's list to print one room or **Print all** on that floor.
+In **Locations**, choose **Edit** on the building, select a floor and choose **Add facility**. Enter its name and type, such as a classroom, lab, lift, water purifier, washroom or other facility. Add the four BSN lifts separately with distinct names. Use **Rename floor** or **Edit** beside a facility to make corrections. Labels already printed for active facilities keep working after a rename or floor change.
 
-Building and floor stay chosen after each room, so a whole floor goes in quickly. A room name already on that floor is refused, whatever its case.
-
-The quick form uses the existing building and its saved floors, including custom blocks such as **Extended Academic Block**. A named preset adds its mapped outline with the first room. Existing named buildings can switch to that outline with **Edit building → Use mapped outline → Save**. For hostel blocks, match each letter to its outline using the map picker. See [BMSIT building map](BMSIT-BUILDING-MAP.md) for sources and coverage.
-
-## Add and edit floors and facilities
-
-Under **Locations**, use **Add building or zone** for a new block and **Add floor** for a new level. Choose **Add facility** on the appropriate floor, then select a classroom, lab, lift, water purifier, washroom, faculty room, faculty washroom, or other facility. For BSN Block, add the two front lifts and two rear lifts separately on the ground floor, using distinct names. Use **Edit floor** or **Edit** next to a facility to make corrections. Labels already printed still open the same facility after a rename or floor change.
+For building boundaries and hostel setup, see [BMSIT building map](BMSIT-BUILDING-MAP.md).
 
 For faculty access, approve the member's college email under **People** and enable **Faculty member**. Set **Faculty only** on the facility. Students cannot see it or report there, even with its QR. Administrators can manage the entry, and authorised staff can handle its private reports. Place the labels inside the faculty area.
 
 ## Printing labels
 
-1. Open **Locations**, find the building, and choose **Print QR codes**. To print a single floor, choose **Print floor QR codes**. From **Add rooms**, you can also print just the room you added.
+1. Open **Locations → Edit** on the building. Choose **Print building QR codes**, **Print floor QR codes**, or **Print QR** beside one facility.
 2. Tick the rooms you want and choose **Print**. Labels come out six to an A4 page, about 95 × 92 mm each with a 50 mm code, which scans comfortably from about half a metre. Cut along the dashed lines.
 3. Print from the public address, https://campuscare-dln.pages.dev. A code opens the address it was printed from, and the dialog warns you if that isn't an `https://` address.
 

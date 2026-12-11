@@ -25,7 +25,7 @@ Deploy the current saved version after changing hosted environment values. Until
 ## Administrators
 
 - **Main admin:** the member whose email is `BMSIT_ADMIN_EMAIL`, shown as **Main admin** in **People**. Only the main admin appoints, changes or removes other admins.
-- **Other admins**, such as one per department, manage verifiers, maintenance workers and reporters, the student list, and locations, including **Locations → Add rooms** and QR labels (see [Room QR codes](QR-CODES.md)). They can't make anyone an admin or change an admin.
+- **Other admins**, such as one per department, manage verifiers, maintenance workers and reporters, the student list, and locations, including facility management in **Locations** and QR labels (see [Room QR codes](QR-CODES.md)). They can't make anyone an admin or change an admin.
 - **Nobody changes the main admin's access.** Other admins can't change or deactivate the main admin in **People**, can't add, edit or import the main admin's student record, and can't switch off or end the batch that record belongs to. The main admin can't change their own membership either.
 - **Handing over:** as the main admin, first make the next person an admin, then set `BMSIT_ADMIN_EMAIL` to their email and redeploy. The previous main admin becomes an ordinary admin.
 

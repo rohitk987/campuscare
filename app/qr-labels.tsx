@@ -26,7 +26,7 @@ export function QrLabel({room,building,origin}:{room:CampusLocation;building:Bui
 }
 
 /** Locations → Print QR codes: pick a building's facilities and print their labels on A4, six to a page.
- * `rooms` starts with just those rooms ticked (from Add rooms or a selected floor); without it every facility is ticked. */
+ * `rooms` starts with just the selected facilities ticked. Without it, every facility is ticked. */
 export default function QrLabels({building:buildingId,rooms:only,workspace,onClose}:{building:string;rooms?:string[];workspace:Workspace;onClose:()=>void}){
  const building=workspace.buildings.find(b=>b.id===buildingId);
  const rooms=useMemo(()=>workspace.locations.filter(l=>l.building_id===buildingId).sort((a,b)=>compareFloorNames(a.floor,b.floor)||a.name.localeCompare(b.name,undefined,{numeric:true})),[workspace.locations,buildingId]);

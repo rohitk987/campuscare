@@ -13,7 +13,7 @@ const selection=`SELECT c.*,l.name room,l.floor,b.name building,s.name site,m.na
  JOIN buildings b ON b.id=l.building_id AND b.org_id=c.org_id
  JOIN sites s ON s.id=c.site_id AND s.org_id=c.org_id
  LEFT JOIN members m ON m.id=c.assignee_id AND m.org_id=c.org_id
- WHERE c.org_id=? AND c.site_id IN (SELECT value FROM json_each(?))
+ WHERE c.org_id=? AND c.deleted_at IS NULL AND c.site_id IN (SELECT value FROM json_each(?))
  AND ((c.reporter_id=? AND (l.faculty_only=0 OR ?=1)) OR ? IN ('admin','verifier')
  OR (?='technician' AND c.assignee_id=?) OR (l.faculty_only=0 AND c.visibility='shared'))`;
 
