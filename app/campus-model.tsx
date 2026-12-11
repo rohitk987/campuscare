@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect, useId, useRef, useState, type PointerEvent} from 'react';
-import {Box, ChevronLeft, ChevronRight, RotateCcw} from 'lucide-react';
+import {Box, ChevronLeft, ChevronRight, Minus, Plus, RotateCcw} from 'lucide-react';
 import {landscape, mainRoad, roads} from '@/lib/bmsit-landmarks';
 import {mapOutline, type MapPoint} from '@/lib/footprints';
 
@@ -10,6 +10,8 @@ type Block = {id: string; name: string; height: number; levels?: number; rings: 
 type Screen = {x: number; y: number; depth: number};
 const HOME_ANGLE = -0.36;
 const W = 740, H = 435;
+const MIN_ZOOM = .65, MAX_ZOOM = 2.75, ZOOM_STEP = 1.25;
+const clampZoom = (value:number)=>Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,value));
 const centre = [13.13388, 77.56794] as const;
 const toLocal = ([lat,lon]:MapPoint):Point=>[(lon-centre[1])*108420,(lat-centre[0])*110630];
 const campus = mapOutline('bmsit-campus')!.rings[0].map(toLocal);
@@ -93,15 +95,55 @@ export default function CampusModel({labelledBy}: {labelledBy?: string}){
  const [angle,setAngle]=useState(HOME_ANGLE);
  const [top,setTop]=useState(false);
  const [selected,setSelected]=useState('');
+ const [zoom,setZoom]=useState(1);
  const rotateLeft=useRef<HTMLButtonElement>(null);
- useEffect(()=>{if(interactive)rotateLeft.current?.focus();},[interactive]);
+ const drawing=useRef<SVGSVGElement>(null);
  const gesture=useRef<{x:number;angle:number;moved:boolean}|null>(null);
+ useEffect(()=>{if(interactive)rotateLeft.current?.focus();},[interactive]);
+ useEffect(()=>{
+  const svg=drawing.current;
+  if(!svg)return;
+  let pinchDistance=0;
+  function wheel(event:WheelEvent){
+   if(!event.ctrlKey||!event.cancelable)return;
+   event.preventDefault();
+   const delta=Math.max(-120,Math.min(120,event.deltaY));
+   setZoom(value=>clampZoom(value*Math.exp(-delta/180)));
+  }
+  function pinch(event:TouchEvent){
+   if(event.touches.length!==2){pinchDistance=0;return;}
+   gesture.current=null;
+   if(event.cancelable)event.preventDefault();
+   const [first,second]=Array.from(event.touches);
+   const distance=Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY);
+   if(pinchDistance&&distance){
+    const ratio=distance/pinchDistance;
+    setZoom(value=>clampZoom(value*ratio));
+   }
+   pinchDistance=distance;
+  }
+  svg.addEventListener('wheel',wheel,{passive:false});
+  svg.addEventListener('touchstart',pinch,{passive:false});
+  svg.addEventListener('touchmove',pinch,{passive:false});
+  svg.addEventListener('touchend',pinch);
+  svg.addEventListener('touchcancel',pinch);
+  return ()=>{
+   svg.removeEventListener('wheel',wheel);
+   svg.removeEventListener('touchstart',pinch);
+   svg.removeEventListener('touchmove',pinch);
+   svg.removeEventListener('touchend',pinch);
+   svg.removeEventListener('touchcancel',pinch);
+  };
+ },[]);
  const active=blocks.find(block=>block.id===selected);
  const c=Math.cos(angle),s=Math.sin(angle),scale=top ? .88 : 1.23,pitch=top ? 1 : 0.66;
  const project=([x,y]:Point,z=0):Screen=>{
   const depth=x*s-y*c;
   return {x:W/2+(x*c+y*s)*scale,y:H/2+(depth*pitch-z*(top?0:0.96))*scale,depth};
  };
+ const focus=active&&zoom>1?project(average(active.rings[0]),active.height/2):{x:W/2,y:H/2};
+ const inset=1-1/zoom;
+ const viewBox=`${focus.x*inset} ${focus.y*inset} ${W/zoom} ${H/zoom}`;
  const coords=(ring:readonly Point[],z=0)=>ring.map(point=>{const p=project(point,z);return `${p.x.toFixed(2)},${p.y.toFixed(2)}`;}).join(' ');
  const path=(rings:readonly (readonly Point[])[],z=0)=>rings.map(ring=>'M '+coords(ring,z)+' Z').join(' ');
  const labels=[
@@ -119,27 +161,27 @@ export default function CampusModel({labelledBy}: {labelledBy?: string}){
  }
  const groups=blocks.map(block=>({block,depth:project(average(block.rings[0])).depth})).sort((a,b)=>a.depth-b.depth);
  function pointerDown(event:PointerEvent<SVGSVGElement>){
-  if(!interactive||top||event.button!==0)return;
+  if(!interactive||top||event.button!==0||!event.isPrimary)return;
   gesture.current={x:event.clientX,angle,moved:false};
  }
  function pointerMove(event:PointerEvent<SVGSVGElement>){
-  if(!gesture.current)return;
+  if(!gesture.current||!event.isPrimary)return;
   const delta=event.clientX-gesture.current.x;
   if(!gesture.current.moved&&Math.abs(delta)<5)return;
   if(!gesture.current.moved){event.currentTarget.setPointerCapture(event.pointerId);gesture.current.moved=true;}
   setAngle(gesture.current.angle+delta/145);
  }
  function pointerEnd(){gesture.current=null;}
- const actions=interactive?<div className="campus-model-controls" aria-label="Map controls">
+ const actions=interactive?<div className="campus-model-controls" role="group" aria-label="Map view controls">
   <button ref={rotateLeft} type="button" aria-label="Rotate left" disabled={top} onClick={()=>setAngle(a=>a-Math.PI/8)}><ChevronLeft size={18}/></button>
   <button type="button" aria-label="Rotate right" disabled={top} onClick={()=>setAngle(a=>a+Math.PI/8)}><ChevronRight size={18}/></button>
   <button type="button" aria-pressed={top} onClick={()=>{setTop(value=>!value);setAngle(top?HOME_ANGLE:0);}}>{top?'3D view':'Top view'}</button>
-  <button type="button" aria-label="Reset campus view" onClick={()=>{setTop(false);setAngle(HOME_ANGLE);setSelected('');}}><RotateCcw size={16}/></button>
+  <button type="button" aria-label="Reset campus view" onClick={()=>{setTop(false);setAngle(HOME_ANGLE);setSelected('');setZoom(1);}}><RotateCcw size={16}/></button>
  </div>:<button className="campus-model-start" type="button" onClick={()=>setInteractive(true)}><Box size={17} aria-hidden="true"/> Explore in 3D</button>;
  return <figure className="campus-model" aria-labelledby={labelledBy??headingId}>
   {!labelledBy&&<div className="campus-model-heading"><h2 id={headingId}>Explore BMSIT</h2><span>Avalahalli, Bengaluru</span></div>}
   <div className={'campus-model-scene'+(interactive&&!top?' can-rotate':'')}>
-   <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Campus model showing BSN Block, Lab Block, Academic Block and the sports ground"
+   <svg ref={drawing} viewBox={viewBox} role="img" aria-label="Campus model showing BSN Block, Lab Block, Academic Block and the sports ground"
     onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onPointerLeave={pointerEnd}>
     <polygon points={coords(campus,-7)} fill="#98a79a" transform="translate(0 4)"/>
     <polygon points={coords(campus)} fill="#e4e6d5" stroke="#8f9e88" strokeWidth="1.2"/>
@@ -197,9 +239,15 @@ export default function CampusModel({labelledBy}: {labelledBy?: string}){
      <text x={x} y={y} textAnchor="middle" className="campus-model-map-label">{name}</text>
     </g>)}
     <circle cx={project(worldGate).x} cy={project(worldGate).y} r="3.5" fill="#9b5436" stroke="#fff" strokeWidth="1.5"/>
-    {top&&<text x="690" y="45" className="campus-model-map-label">↑ N</text>}
    </svg>
+   {top&&<span className="campus-model-north" aria-hidden="true">↑ N</span>}
+  </div>
+  <div className="campus-model-toolbar">
    {actions}
+   <div className="campus-model-controls campus-model-zoom" role="group" aria-label="Map zoom controls">
+    <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom<=MIN_ZOOM} onClick={()=>setZoom(value=>clampZoom(value/ZOOM_STEP))}><Minus size={18}/></button>
+    <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom>=MAX_ZOOM} onClick={()=>setZoom(value=>clampZoom(value*ZOOM_STEP))}><Plus size={18}/></button>
+   </div>
   </div>
   {interactive&&<div className="campus-model-places" aria-label="Explore a building">
    {mainChoices.map(id=><button key={id} type="button" aria-pressed={selected===id} onClick={()=>setSelected(id)}>{id==='hostel-north'?'Boys’ hostel':blocks.find(b=>b.id===id)?.name}</button>)}
