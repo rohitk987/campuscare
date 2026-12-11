@@ -1,7 +1,7 @@
 'use client';
 import UrgentHelp from './urgent-help';
 import {useState} from 'react';
-import {Bell,BookOpen,Building2,Camera,ChartColumn,GraduationCap,House,Lightbulb,ListChecks,LogOut,Map as MapIcon,Menu,Settings,ShieldAlert,ShieldCheck,UserRound,Users,X} from 'lucide-react';
+import {Bell,BookOpen,Building2,Camera,ChartColumn,GraduationCap,House,Lightbulb,ListChecks,LogOut,Menu,Settings,ShieldAlert,ShieldCheck,UserRound,Users,X} from 'lucide-react';
 import type {LucideIcon} from 'lucide-react';
 import {Sheet,SheetClose,SheetContent,SheetDescription,SheetTitle} from '@/components/ui/sheet';
 import {BrandMark,ThemeToggle,initials} from './ui';
@@ -11,7 +11,7 @@ export type NavItem={id:string;label:string;count?:number};
 export type NavSection={title:string;items:NavItem[]};
 type Props={current:string;onNavigate:(id:string)=>void;primary:NavItem[];sections:NavSection[];user:{name:string};roleLabel:string;orgName:string;unread:number;emergency:string;onBell:()=>void;onReport:()=>void;onSignOut:()=>void};
 
-const ICONS:Record<string,LucideIcon>={overview:House,complaints:ListChecks,'complaints:mine':ListChecks,verification:ShieldCheck,insights:Lightbulb,locations:Building2,reports:ChartColumn,people:Users,students:GraduationCap,settings:Settings,map:MapIcon,updates:Bell,help:BookOpen,'help:contacts':BookOpen,profile:UserRound};
+const ICONS:Record<string,LucideIcon>={overview:House,complaints:ListChecks,'complaints:mine':ListChecks,verification:ShieldCheck,insights:Lightbulb,locations:Building2,reports:ChartColumn,people:Users,students:GraduationCap,settings:Settings,updates:Bell,help:BookOpen,'help:contacts':BookOpen,profile:UserRound};
 
 /** The header on every signed-in screen: the menu button, the logo, the main pages inline on wide screens
     (staff only), then the theme switch, updates and the profile. Once the page scrolls it floats as a bar.
