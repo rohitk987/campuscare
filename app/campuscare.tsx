@@ -43,6 +43,16 @@ function workspaceView(value:string|null,role:string){
  const sections:Record<string,string[]>={complaints:['mine','following'],verification:['mine','following'],insights:['repeats'],help:['contacts']};
  return {page,tab:sections[page]?.includes(section)?section:'all'};
 }
+type WorkspaceHistory={workspaceKey:string;view:string;detail:string};
+function readWorkspaceHistory(workspaceKey:string):WorkspaceHistory|undefined{
+ const entry=window.history?.state?.campuscareView as WorkspaceHistory|undefined;
+ return entry?.workspaceKey===workspaceKey?entry:undefined;
+}
+function writeWorkspaceHistory(mode:'pushState'|'replaceState',entry:WorkspaceHistory){
+ const history=window.history;
+ if(!entry.workspaceKey||!history)return;
+ try{history[mode]?.({...history.state,campuscareView:entry},'');}catch{ /* Navigation also works without browser history. */ }
+}
 const byPriority=(a:Complaint,b:Complaint)=>(b.priority_score??0)-(a.priority_score??0)||b.created_at-a.created_at;
 export default function CampusCare({initiallyVerified=false}: {initiallyVerified?: boolean}){
  const [user,setUser]=useState<CampusIdentity|null>(null),[orgs,setOrgs]=useState<Organisation[]>([]),[orgId,setOrgId]=useState(''),[ws,setWs]=useState<Workspace|null>(null),[loading,setLoading]=useState(true),[signedOut,setSignedOut]=useState(false),[error,setError]=useState(''),[page,setPage]=useState('overview'),[search,setSearch]=useState(''),[status,setStatus]=useState('all'),[siteFilter,setSiteFilter]=useState('all'),[tab,setTab]=useState('all'),[detail,setDetail]=useState(''),[report,setReport]=useState(false),[adminDialog,setAdminDialog]=useState<AdminDialogConfig|null>(null),[deactivate,setDeactivate]=useState<Member|null>(null);
@@ -62,8 +72,12 @@ export default function CampusCare({initiallyVerified=false}: {initiallyVerified
   viewKey.current=key;
   let saved=null;
   try{saved=window.sessionStorage.getItem(key);}catch{ /* Storage can be disabled. */ }
-  const view=workspaceView(saved,d.member.role);
-  setPage(view.page);setTab(view.tab);
+  const entry=readWorkspaceHistory(key);
+  const view=workspaceView(entry?.view??saved,d.member.role);
+  const path=view.page+':'+view.tab;
+  const ticket=entry?.view===path?entry?.detail??'':'';
+  writeWorkspaceHistory('replaceState',{workspaceKey:key,view:path,detail:ticket});
+  setPage(view.page);setTab(view.tab);setDetail(ticket);
  }
  setWs(d);}catch(caught){if(generation===requestEpoch.current)await accessFailure(asApiError(caught,'Workspace could not be loaded.'));}},[accessFailure,bootstrap,clearWorkspace,orgId,user]);
  useEffect(()=>{let active=true;queueMicrotask(()=>{if(active)void bootstrapRef.current(undefined,initiallyVerified)});return()=>{active=false};},[initiallyVerified]);
@@ -106,13 +120,46 @@ export default function CampusCare({initiallyVerified=false}: {initiallyVerified
  },[org,tickets,ws]);
  function exportCSV(){const rows=[['Ticket','Title','Category','Location','Status','Priority','Created'],...tickets.map((t:Complaint)=>[t.ticket_no,t.title,t.category,`${t.building} / ${t.floor} / ${t.room}`,statusLabel(t),t.priority,new Date(t.created_at).toISOString()])];const safe=(v:string|number)=>{let s=String(v);if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(safe).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='campuscare-complaints.csv';a.click();URL.revokeObjectURL(url);}
  /** Opens a page, or a page and tab written "page:tab" ("complaints:mine", "help:contacts"), at the top. */
- function rememberView(next:string,section:string){
-  try{window.sessionStorage.setItem(viewKey.current,next+':'+section);}catch{ /* Navigation still works without storage. */ }
+ const rememberView=useCallback((view:string)=>{
+  try{window.sessionStorage.setItem(viewKey.current,view);}catch{ /* Navigation still works without storage. */ }
+ },[]);
+ const memberRole=ws?.member.role;
+ useEffect(()=>{
+  if(!ready||!memberRole)return;
+  const restore=()=>{
+   const entry=readWorkspaceHistory(viewKey.current);
+   const view=workspaceView(entry?.view??null,memberRole);
+   const path=view.page+':'+view.tab;
+   rememberView(path);
+   if(view.page!==page){setSearch('');setStatus('all');setSiteFilter('all');}
+   setPage(view.page);setTab(view.tab);
+   setDetail(entry?.view===path?entry?.detail??'':'');
+   setReport(false);setReportPlace('');setAdminDialog(null);setQrPrint(null);setDeactivate(null);
+  };
+  window.addEventListener('popstate',restore);
+  return()=>window.removeEventListener('popstate',restore);
+ },[memberRole,page,ready,rememberView]);
+ function recordView(next:string,section:string){
+  const view=next+':'+section;
+  rememberView(view);
+  const entry=readWorkspaceHistory(viewKey.current);
+  if(entry?.view!==view||entry.detail)writeWorkspaceHistory('pushState',{workspaceKey:viewKey.current,view,detail:''});
+ }
+ function openDetail(id:string){
+  if(id!==detail){
+   const view=page+':'+tab;
+   writeWorkspaceHistory(detail?'replaceState':'pushState',{workspaceKey:viewKey.current,view,detail:id});
+  }
+  setDetail(id);
+ }
+ function closeDetail(){
+  if(readWorkspaceHistory(viewKey.current)?.detail===detail&&window.history?.back)window.history.back();
+  else setDetail('');
  }
  function navigate(target:string,nextTab?:string){
   const [next,part]=target.split(':'),where=part??nextTab;
   const view=workspaceView([next,where].join(':'),ws?.member.role??'reporter');
-  rememberView(view.page,view.tab);setPage(view.page);setTab(view.tab);setSearch('');setStatus('all');setSiteFilter('all');
+  recordView(view.page,view.tab);setPage(view.page);setTab(view.tab);setDetail('');setSearch('');setStatus('all');setSiteFilter('all');
   if(next==='updates'&&ws?.notifications.some(n=>!n.read_at))void api('read_notifications',{orgId}).then(()=>loadWorkspace()).catch(()=>undefined);
   window.scrollTo({top:0,behavior:'instant' as ScrollBehavior});
 
@@ -126,25 +173,25 @@ export default function CampusCare({initiallyVerified=false}: {initiallyVerified
  const primary:NavItem[]=isStaff?['overview','complaints',...(isReviewer?['verification','insights']:[]),'locations',...(isAdmin?['reports']:[])].map(id=>item(id,id==='verification'?{count:pending.length}:undefined)):[];
  const sections:NavSection[]=isStaff?[{title:'WORK',items:[item('overview',{label:'Home'}),item('complaints'),...(isReviewer?[item('verification',{count:pending.length}),item('insights')]:[]),item('locations')]},...(isAdmin?[{title:'ADMIN',items:[item('reports'),item('people'),item('students'),item('settings')]}]:[]),{title:'YOU',items:[item('map'),item('updates',{count:unread}),item('help'),item('profile')]}]
   :[{title:'GO TO',items:[item('overview',{label:'Home'}),item('complaints:mine',{label:'My reports',count:tickets.filter(t=>t.own).length}),item('complaints',{label:'All complaints'}),item('map'),item('updates',{count:unread})]},{title:'HELP',items:[item('help'),item('help:contacts',{label:'Contacts and helplines'}),item('locations')]},{title:'YOU',items:[item('profile')]}];
- return <div className="app-shell"><Toaster position="bottom-right"/><AppHeader current={current} onNavigate={id=>navigate(id)} primary={primary} sections={sections} user={user} roleLabel={roleLabel} orgName={org.name} unread={unread} emergency={org.emergency_contact} onBell={()=>navigate('updates')} onReport={()=>setReport(true)} onSignOut={()=>void signOut()}/><main className={'main-content'+(page==='overview'?' is-home':'')} id="main">{org.demo===1&&<div className="demo-banner"><span>Demo workspace</span>Fictional sample records. Configure your boundaries before live reporting.</div>}{error&&<div role="alert" className="error-box mb-6">{error}</div>}{page==='overview'?(isStaff?<StaffHome org={org} ws={ws} isAdmin={isAdmin} isReviewer={isReviewer} onOpen={setDetail} onReport={()=>setReport(true)} onNavigate={navigate} onExport={exportCSV}/>:<StudentHome org={org} ws={ws} user={user} onOpen={setDetail} onReport={()=>setReport(true)} onNavigate={navigate}/>):<div className="page-heading"><div><h1>{title}</h1><p className="muted">{({repairs:'Completed work at your accessible locations, newest fix first.',mine:'Every report you made, and how far each one has come.',complaints:'Everything reported so far, and what happens next.',map:'Open reports you can see, building by building.',updates:'News on the reports you made or follow, newest first.',help:'What you can report, what happens after you do, and who to call.',profile:'Your account, and how CampusCare looks on this device.',verification:'Look at the photos and location before sending someone.',locations:'Buildings and rooms on campus.',people:'Who is on the team and what they handle.',students:'Which batches can sign in, and until when.',reports:'How much is coming in and how fast it gets fixed.',insights:'Patterns in the complaints, and what to look at first.',settings:'Names, colours and other workspace options.'} as Record<string,string>)[page==='complaints'&&tab==='mine'?'mine':page]}</p></div><div className="row">{page==='people'&&isAdmin?<Button onClick={()=>setAdminDialog({type:'member'})}>Approve member</Button>:page==='locations'&&isAdmin?<Button onClick={()=>setAdminDialog({type:'site'})}>Add site</Button>:page==='reports'&&isAdmin?<Button variant="outline" onClick={exportCSV}>Export CSV</Button>:<Button variant={['verification','students','settings','insights'].includes(page)?'outline':'default'} onClick={()=>setReport(true)}>Report an issue</Button>}</div></div>}
+ return <div className="app-shell"><Toaster position="bottom-right"/><AppHeader current={current} onNavigate={id=>navigate(id)} primary={primary} sections={sections} user={user} roleLabel={roleLabel} orgName={org.name} unread={unread} emergency={org.emergency_contact} onBell={()=>navigate('updates')} onReport={()=>setReport(true)} onSignOut={()=>void signOut()}/><main className={'main-content'+(page==='overview'?' is-home':'')} id="main">{org.demo===1&&<div className="demo-banner"><span>Demo workspace</span>Fictional sample records. Configure your boundaries before live reporting.</div>}{error&&<div role="alert" className="error-box mb-6">{error}</div>}{page==='overview'?(isStaff?<StaffHome org={org} ws={ws} isAdmin={isAdmin} isReviewer={isReviewer} onOpen={openDetail} onReport={()=>setReport(true)} onNavigate={navigate} onExport={exportCSV}/>:<StudentHome org={org} ws={ws} user={user} onOpen={openDetail} onReport={()=>setReport(true)} onNavigate={navigate}/>):<div className="page-heading"><div><h1>{title}</h1><p className="muted">{({repairs:'Completed work at your accessible locations, newest fix first.',mine:'Every report you made, and how far each one has come.',complaints:'Everything reported so far, and what happens next.',map:'Open reports you can see, building by building.',updates:'News on the reports you made or follow, newest first.',help:'What you can report, what happens after you do, and who to call.',profile:'Your account, and how CampusCare looks on this device.',verification:'Look at the photos and location before sending someone.',locations:'Buildings and rooms on campus.',people:'Who is on the team and what they handle.',students:'Which batches can sign in, and until when.',reports:'How much is coming in and how fast it gets fixed.',insights:'Patterns in the complaints, and what to look at first.',settings:'Names, colours and other workspace options.'} as Record<string,string>)[page==='complaints'&&tab==='mine'?'mine':page]}</p></div><div className="row">{page==='people'&&isAdmin?<Button onClick={()=>setAdminDialog({type:'member'})}>Approve member</Button>:page==='locations'&&isAdmin?<Button onClick={()=>setAdminDialog({type:'site'})}>Add site</Button>:page==='reports'&&isAdmin?<Button variant="outline" onClick={exportCSV}>Export CSV</Button>:<Button variant={['verification','students','settings','insights'].includes(page)?'outline':'default'} onClick={()=>setReport(true)}>Report an issue</Button>}</div></div>}
  {page==='reports'&&isAdmin&&<>{figures(true)}<Reports tickets={tickets} org={org}/></>}
- {(page==='complaints'||page==='verification')&&<section className="ledger"><div className="ledger-tools"><div className="row"><Tabs value={tab} onValueChange={value=>{setTab(value);rememberView(page,value)}}><TabsList><TabsTrigger value="all">All issues</TabsTrigger><TabsTrigger value="mine">My reports</TabsTrigger><TabsTrigger value="following">Following</TabsTrigger></TabsList></Tabs><span className="muted">{filtered.length} {filtered.length===1?'complaint':'complaints'}</span></div><Picker label="Sort complaints" value={sort} onChange={setSort} options={[{value:'newest',label:'Newest first'},{value:'priority',label:'Highest suggested priority first'}]}/><div className="filter-bar"><div className="search-field"><Search size={16}/><Input aria-label="Search complaints" placeholder="Search tickets, locations, issues…" value={search} onChange={e=>setSearch(e.target.value)}/></div><Picker label="Filter by status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},...Array.from(new Set(tickets.map(statusLabel))).map(s=>({value:s,label:s}))]}/><Picker label="Filter by site" value={siteFilter} onChange={setSiteFilter} options={[{value:'all',label:'All sites'},...ws.sites.map((s:Site)=>({value:s.id,label:s.name}))]}/></div></div><ComplaintTable empty={emptyLedger} orgId={orgId} tickets={sort==='priority'?[...filtered].sort(byPriority):filtered} open={setDetail} embedded follow={follow} following={ws.following}/></section>}
- {page==='repairs'&&isStaff&&<RepairHistory tickets={resolved} onOpen={setDetail}/>}
- {page==='insights'&&isReviewer&&<InsightsPanel openRepeats={tab==='repeats'} org={org} workspace={ws} onOpen={setDetail} onChanged={()=>loadWorkspace()}/>}
+ {(page==='complaints'||page==='verification')&&<section className="ledger"><div className="ledger-tools"><div className="row"><Tabs value={tab} onValueChange={value=>{recordView(page,value);setTab(value);}}><TabsList><TabsTrigger value="all">All issues</TabsTrigger><TabsTrigger value="mine">My reports</TabsTrigger><TabsTrigger value="following">Following</TabsTrigger></TabsList></Tabs><span className="muted">{filtered.length} {filtered.length===1?'complaint':'complaints'}</span></div><Picker label="Sort complaints" value={sort} onChange={setSort} options={[{value:'newest',label:'Newest first'},{value:'priority',label:'Highest suggested priority first'}]}/><div className="filter-bar"><div className="search-field"><Search size={16}/><Input aria-label="Search complaints" placeholder="Search tickets, locations, issues…" value={search} onChange={e=>setSearch(e.target.value)}/></div><Picker label="Filter by status" value={status} onChange={setStatus} options={[{value:'all',label:'All statuses'},...Array.from(new Set(tickets.map(statusLabel))).map(s=>({value:s,label:s}))]}/><Picker label="Filter by site" value={siteFilter} onChange={setSiteFilter} options={[{value:'all',label:'All sites'},...ws.sites.map((s:Site)=>({value:s.id,label:s.name}))]}/></div></div><ComplaintTable empty={emptyLedger} orgId={orgId} tickets={sort==='priority'?[...filtered].sort(byPriority):filtered} open={openDetail} embedded follow={follow} following={ws.following}/></section>}
+ {page==='repairs'&&isStaff&&<RepairHistory tickets={resolved} onOpen={openDetail}/>}
+ {page==='insights'&&isReviewer&&<InsightsPanel openRepeats={tab==='repeats'} org={org} workspace={ws} onOpen={openDetail} onChanged={()=>loadWorkspace()}/>}
  {page==='locations'&&<CampusLocations workspace={ws} isAdmin={isAdmin} edit={setAdminDialog} printCodes={(building,rooms)=>setQrPrint({building,rooms})}/>}
  {page==='people'&&isAdmin&&<section className="ledger"><div className="section-head"><h2>Members & access</h2><span className="muted">{ws.members.filter((m:Member)=>m.active).length} active</span></div><Table><TableHeader><TableRow><TableHead>Member</TableHead><TableHead>Role</TableHead><TableHead>Site access</TableHead><TableHead>Status</TableHead><TableHead/></TableRow></TableHeader><TableBody>{ws.members.map((m:Member)=><TableRow key={m.id}><TableCell><div className="issue-cell"><strong>{m.name}</strong><small>{m.email}</small></div></TableCell><TableCell className="capitalize" data-label="Role">{m.main?'Main admin':m.role==='technician'?'Maintenance worker':m.role}{m.main&&<small className="muted block normal-case">Appoints and removes admins</small>}{!!m.faculty&&<small className="muted block normal-case">Faculty</small>}{m.role==='reporter'&&!!m.direct_sign_in&&<small className="muted block normal-case">Can sign in without the student list</small>}</TableCell><TableCell data-label="Site access">{m.site_scope==='*'?'All sites':ws.sites.filter((s:Site)=>m.site_scope.split(',').includes(s.id)).map((s:Site)=>s.name).join(', ')}</TableCell><TableCell><span className={'pill '+(!m.active?'rose':m.user_id?'green':'amber')}>{!m.active?'Inactive':m.user_id?'Active':'Approved, awaiting sign-in'}</span></TableCell><TableCell>{m.id!==ws.member.id&&(!m.main&&(m.role!=='admin'||ws.member.main)?<div className="row"><Button variant="ghost" size="sm" onClick={()=>setAdminDialog({type:'member',record:m})}>Change access</Button>{!!m.active&&<Button variant="ghost" size="sm" onClick={()=>setDeactivate(m)}>Deactivate</Button>}</div>:<small className="muted">{m.main?'Can’t be changed':'Only the main admin can change admins'}</small>)}</TableCell></TableRow>)}</TableBody></Table><p className="footnote mt-6">Approved current students join as reporters after email OTP verification. Staff access must use @bmsit.in or @bmsit.ac.in. Deactivated members cannot rejoin automatically; an administrator can switch them back on with Change access. A reporter who is not on the student list can sign in only if you allow it when approving them or in Change access. Only the main admin, the setup administrator, appoints, changes or removes admins; other admins manage verifiers, maintenance workers and reporters. Nobody can change the main admin’s access.</p></section>}
  {page==='students'&&isAdmin&&<StudentAccessPanel onAccessFailure={accessFailure}/>}
  {page==='settings'&&isAdmin&&<SettingsPanel key={org.id+org.name} org={org} onSaved={refresh} ws={ws} onLocations={()=>navigate('locations')}/>}
- {page==='map'&&<MapPage ws={ws} onOpen={setDetail}/>}
- {page==='updates'&&<UpdatesPage ws={ws} onOpen={setDetail}/>}
+ {page==='map'&&<MapPage ws={ws} onOpen={openDetail}/>}
+ {page==='updates'&&<UpdatesPage ws={ws} onOpen={openDetail}/>}
  {page==='help'&&<HelpPage org={org} onReport={()=>setReport(true)}/>}
  {page==='profile'&&<ProfilePage user={user} org={org} ws={ws} roleLabel={roleLabel} onSignOut={()=>void signOut()} onNavigate={navigate}/>}
  </main>
  <footer className="app-foot"><div><span>CampusCare, {org.name} · the facility help desk for colleges and workplaces</span><span>Location-assisted reporting</span></div></footer>
  {adminDialog&&<AdminDialog key={adminDialog.type+(adminDialog.record?.id||'')} config={adminDialog} org={org} workspace={ws} onClose={()=>setAdminDialog(null)} onSaved={async()=>{await loadWorkspace(orgId)}}/>}
  {qrPrint&&isAdmin&&<QrLabels key={qrPrint.building+(qrPrint.rooms?.join()??'')} building={qrPrint.building} rooms={qrPrint.rooms} workspace={ws} onClose={()=>setQrPrint(null)}/>}
- {report&&<ReportDialog org={org} workspace={ws} place={reportPlace||undefined} onClose={()=>{setReport(false);setReportPlace('');}} onFollow={follow} onCreated={async(id:string)=>{await loadWorkspace();setDetail(id)}}/>}
- {detail&&<TicketSheet key={detail} id={detail} org={org} workspace={ws} onClose={()=>setDetail('')} onChanged={()=>loadWorkspace()}/>}
+ {report&&<ReportDialog org={org} workspace={ws} place={reportPlace||undefined} onClose={()=>{setReport(false);setReportPlace('');}} onFollow={follow} onCreated={async(id:string)=>{await loadWorkspace();openDetail(id)}}/>}
+ {detail&&<TicketSheet key={detail} id={detail} org={org} workspace={ws} onClose={closeDetail} onChanged={()=>loadWorkspace()}/>}
  <AlertDialog open={!!deactivate} onOpenChange={o=>!o&&setDeactivate(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Deactivate {deactivate?.name}?</AlertDialogTitle><AlertDialogDescription>This removes their access to this workspace. Existing complaint history will be retained.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={async()=>{const member=deactivate;if(!member)return;try{await api('deactivate_member',{orgId,memberId:member.id});setDeactivate(null);await loadWorkspace();toast.success('Membership deactivated.')}catch(e){toast.error((e as Error).message)}}}>Deactivate</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
  </div>;
 }

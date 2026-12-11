@@ -626,8 +626,8 @@
 .campus-model { max-width: 60rem; margin: 0 auto; overflow: hidden; border-radius: 1.1rem; border: 1px solid var(--color-rule); background: var(--color-paper); }
 .campus-model-scene { position: relative; background: radial-gradient(ellipse at 44% 42%, #eef2e5 2%, #cbdad5 100%); }
 .campus-model-scene > svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
-.campus-model-scene.can-rotate > svg { cursor: grab; }
-.campus-model-scene.can-rotate > svg:active { cursor: grabbing; }
+.campus-model-scene > svg { cursor: grab; }
+.campus-model-scene > svg:active { cursor: grabbing; }
 .campus-model-building { cursor: pointer; }
 .campus-model-landmark { pointer-events: none; }
 .campus-model-map-label { font: 600 13px var(--font-sans, system-ui); fill: #243f45; paint-order: stroke; stroke: #f6f7ee; stroke-width: 3.8px; stroke-linejoin: round; pointer-events: none; }
@@ -639,11 +639,10 @@
 .campus-model-report-pin[aria-pressed="true"] span, .campus-model-report-pin:hover span { background: var(--color-signal); color: var(--color-signal-ink); }
 .campus-model-report-pin:focus-visible { z-index: 2; outline: none; }
 .campus-model-report-pin:focus-visible span { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.campus-model-north { position: absolute; top: .65rem; right: .8rem; color: var(--color-ink); background: var(--color-paper-2); border-radius: var(--radius-pill); padding: .2rem .55rem; font-size: .8rem; pointer-events: none; }
 .campus-model-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .35rem .65rem; padding: .45rem .8rem; }
 .campus-model-controls { display: flex; align-items: center; gap: .25rem; }
 .campus-model-zoom { margin-inline-start: auto; }
-.campus-model-controls button, .campus-model-start { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.65rem; min-width: 2.65rem; padding: .3rem .6rem; border: 1px solid #bccbc6; border-radius: .55rem; background: #f9faf4; color: #254952; font-size: .8rem; font-weight: 650; cursor: pointer; }
+.campus-model-controls button { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 2.65rem; min-width: 2.65rem; padding: .3rem .6rem; border: 1px solid #bccbc6; border-radius: .55rem; background: #f9faf4; color: #254952; font-size: .8rem; font-weight: 650; cursor: pointer; }
 .campus-model-controls button:disabled { opacity: .55; cursor: default; }
 .campus-model-places { display: flex; flex-wrap: wrap; gap: .3rem .45rem; padding: .55rem .8rem .25rem; }
 .campus-model-places button { padding: .32rem .55rem; font-size: .75rem; border: 1px solid var(--color-rule); border-radius: .4rem; color: var(--color-ink-2); cursor: pointer; }
@@ -654,8 +653,8 @@
 .home-hero-map .campus-model { max-width: none; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 .home-hero-map .campus-model-scene { background: radial-gradient(ellipse at 51% 47%, color-mix(in oklab, var(--color-signal) 9%, transparent), transparent 72%); }
 .home-hero-map .campus-model-toolbar { padding-inline: 0; }
-.home-hero-map .campus-model-start, .home-hero-map .campus-model-controls button { min-height: 2.75rem; border-color: var(--color-frame); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); }
-.home-hero-map .campus-model-start:hover, .home-hero-map .campus-model-controls button:hover:not(:disabled) { background: var(--color-hover); }
+.home-hero-map .campus-model-controls button { min-height: 2.75rem; border-color: var(--color-frame); border-radius: var(--radius-pill); background: var(--color-paper-2); color: var(--color-ink); }
+.home-hero-map .campus-model-controls button:hover:not(:disabled) { background: var(--color-hover); }
 .home-hero-map .campus-model-places { padding-inline: 0; }
 .home-hero-map .campus-model-places button { min-height: 2.25rem; border-radius: var(--radius-pill); background: var(--color-paper-2); }
 .home-hero-map .campus-model-places button[aria-pressed="true"] { border-color: var(--color-signal); background: var(--color-signal-soft); color: var(--color-ink); }

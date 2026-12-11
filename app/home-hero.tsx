@@ -2,8 +2,8 @@
 
 import {useId, type ReactNode} from 'react';
 import CampusModel from './campus-model';
-import {buildingOf, longDate} from './home-data';
-import {Contours} from './hero-map';
+import {longDate} from './home-data';
+import {Contours} from './home-contours';
 import type {Complaint, Workspace} from '@/lib/models';
 
 type Props = {
@@ -21,12 +21,6 @@ type Props = {
 
 export default function HomeHero({orgName,now,headline,lead,actions,workspace,reports,selected,onSelect,children}:Props){
  const titleId=useId(),mapTitleId=useId();
- const buildings=new Map(workspace.buildings.map(building=>[building.id,building]));
- const pins=reports.map(report=>({
-  title:report.title,
-  building:buildings.get(buildingOf(report,workspace)??''),
- }));
-
  return <section className="home-hero" aria-labelledby={titleId}>
   <Contours/>
   <div className="home-hero-in">
@@ -39,7 +33,7 @@ export default function HomeHero({orgName,now,headline,lead,actions,workspace,re
    </div>
    <div className="home-hero-map">
     <h2 id={mapTitleId} className="home-map-title">Explore BMSIT</h2>
-    <CampusModel labelledBy={mapTitleId} reports={pins} selectedReport={selected} onSelectReport={onSelect}/>
+    <CampusModel labelledBy={mapTitleId} workspace={workspace} reports={reports} selectedReport={selected} onSelectReport={onSelect}/>
    </div>
   </div>
  </section>;
