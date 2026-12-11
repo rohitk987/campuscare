@@ -11,7 +11,7 @@ const listeners=new Map();
 const admin={id:'admin-id',email:'admin@bmsit.in',name:'Admin'},student={id:'student-id',email:'student@bmsit.in',name:'Student'};
 const org={id:'bmsit-pilot',name:'BMSIT',color:'#305bea',demo:0};
 const copy=value=>JSON.parse(JSON.stringify(value));
-function workspace(identity){return {accessIdentity:{id:identity.id,email:identity.email},member:{id:identity.id,role:identity.id===admin.id?'admin':'reporter',main:mainAdmin&&identity.id===admin.id},sites:[],buildings:[],locations:copy(rooms),members:identity.id===admin.id?copy(people):[],notifications:[],following:[],tickets:identity.id===admin.id?[{id:'private',title:'Private admin-only issue',category:'Electrical',ticket_no:'CC-1',verification:'verified',status:'open',reopen:'none',priority:'Normal',building:'A',room:'Office',floor:'1',created_at:Date.now()}]:[]};}
+function workspace(identity){return {accessIdentity:{id:identity.id,email:identity.email},member:{id:identity.id,role:identity.role??(identity.id===admin.id?'admin':'reporter'),main:mainAdmin&&identity.id===admin.id},sites:[],buildings:[],locations:copy(rooms),members:identity.id===admin.id?copy(people):[],notifications:[],following:[],tickets:identity.id===admin.id?[{id:'private',title:'Private admin-only issue',category:'Electrical',ticket_no:'CC-1',verification:'verified',status:'open',reopen:'none',priority:'Normal',building:'A',room:'Office',floor:'1',created_at:Date.now()}]:[]};}
 const harness={
  useState(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:typeof initial==='function'?initial():initial};return [hooks[index].value,next=>{hooks[index].value=typeof next==='function'?next(hooks[index].value):next;dirty=true;}];},
  useRef(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:{current:initial}};return hooks[index].value;},
@@ -142,4 +142,26 @@ test('the main admin can change other admins but not their own row',async()=>{
   {name:'Second admin',role:'admin',actions:'Change accessDeactivate'},
   {name:'Verifier',role:'verifier',actions:'Change access'},
  ]);
+});
+
+
+test('only admins see and can reopen Report statistics',async()=>{
+ globalThis.window.scrollTo=()=>{};
+ let saved='reports:all';
+ globalThis.window.sessionStorage={getItem:()=>saved,setItem:(_key,value)=>{saved=value;}};
+ const hasReports=()=>find(tree,node=>node.type?.name==='Reports');
+ const header=()=>find(tree,node=>node.type?.name==='AppHeader').props;
+ const hasLink=()=>[...header().primary,...header().sections.flatMap(section=>section.items)].some(item=>item.id==='reports');
+ await flush();
+ assert.ok(hasReports());
+ assert.equal(hasLink(),true);
+ for(const role of ['reporter','verifier','technician']){
+  visitor={...student,id:role,role};saved='reports:all';
+  listeners.get('focus')();await flush();
+  assert.equal(hasLink(),false,role);
+  assert.equal(hasReports(),null,role);
+  header().onNavigate('reports');await flush();
+  assert.equal(hasReports(),null,role);
+  assert.equal(saved,'overview:all',role);
+ }
 });

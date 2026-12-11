@@ -16,7 +16,7 @@ The [college's hostel page](https://bmsit.ac.in/hostel-facilities.php) names A, 
 ## Setup
 
 1. If you do not have a site yet, open **Locations → Add site → Use BMSIT campus map**. Confirm site settings and enable reporting when ready.
-2. Existing BSN, Academic, Lab and Silver Jubilee records adopt the mapped outline when the building name has a unique match. For a new block, use **Locations → Add building or zone** and choose its preset. Open the building with **Edit**, select the floor and add the facilities you need.
+2. Existing BSN, Academic, Lab and Silver Jubilee records adopt the mapped outline when the building name has a unique match. Existing BMSIT workspaces with a recognised main campus get Silver Jubilee Block and its five floors automatically. For another new block, use **Locations → Add building or zone** and choose its preset. Open the building with **Edit**, select the floor and add the facilities you need.
 3. Set up the hostel blocks individually and match A, B and C to the outline picker. Add additional floors and facilities, then print their QR codes from the public app.
 4. Check a real phone just inside and just outside each mapped block. GPS accuracy indoors and the age of public mapping affect the result.
 

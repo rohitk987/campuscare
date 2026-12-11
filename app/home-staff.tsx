@@ -1,12 +1,10 @@
 'use client';
 import {useState} from 'react';
 import {ArrowRight,ChevronLeft,ChevronRight,Download} from 'lucide-react';
-import CampusModel from './campus-model';
-import HeroMap,{Contours} from './hero-map';
-import type {HeroPin} from './hero-map';
+import HomeHero from './home-hero';
 import {CategoryChip,categorySlot} from './ui';
 import {statusColor,statusLabel} from '@/lib/domain';
-import {buildingOf,clock,dayWord,isFixed,isOpen,longDate,needsReview,newestFirst,numberWord,sameDay,span,startOfDay,useNow,withTechnicians} from './home-data';
+import {clock,dayWord,isFixed,isOpen,longDate,needsReview,newestFirst,numberWord,sameDay,span,startOfDay,useNow,withTechnicians} from './home-data';
 import type {Complaint,Organisation,Workspace} from '@/lib/models';
 
 type Props={org:Organisation;ws:Workspace;isAdmin:boolean;isReviewer:boolean;onOpen:(id:string)=>void;onReport:()=>void;onNavigate:(page:string)=>void;onExport:()=>void};
@@ -16,7 +14,6 @@ type Moment={t:Complaint;at:number};
 const HOUR=3_600_000,DAY=24*HOUR;
 const joined=(parts:string[])=>parts.length<2?parts.join(''):parts.slice(0,-1).join(', ')+' and '+parts[parts.length-1];
 const capital=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
-const thing=(t:Complaint)=>(t.item||t.category).split(/\s+/).slice(0,2).join(' ');
 
 /** The staff home: what needs a person now on the campus map, the book of every complaint, the day hour
     by hour, and what the weekly review will ask for. Everything comes from the workspace already loaded. */
@@ -30,9 +27,9 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
  const busy=tickets.filter(withTechnicians),jobs=tickets.filter(mine),open=tickets.filter(isOpen);
  const yours=(t:Complaint)=>isReviewer?needsReview(t)||assign.includes(t):mine(t);
  const first=isReviewer?[...review,...assign]:technician?jobs:[];
- const focus=[...first,...open.filter(t=>!first.includes(t))].slice(0,6);
+ const firstIds=new Set(first.map(ticket=>ticket.id));
+ const focus=[...first,...open.filter(ticket=>!firstIds.has(ticket.id))];
  const index=Math.min(picked,Math.max(0,focus.length-1)),card=focus[index];
- const pins:HeroPin[]=focus.map(t=>({id:t.id,buildingId:buildingOf(t,ws),tag:`${clock(t.created_at)} ${thing(t)}`,label:`Show the ${clock(t.created_at)} report, ${t.title}`}));
  const need=review.length+assign.length;
 
  let headline:string,lead:string,primary:{label:string;go:()=>void};
@@ -51,7 +48,6 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
   lead=busy.length?`${numberWord(busy.length)} ${busy.length===1?'is':'are'} with technicians.`:'Reports appear here as people send them.';
   primary={label:'Open the complaints',go:()=>onNavigate('complaints')};
  }
- const latest=tickets[0];
  const when=(at:number)=>{const day=dayWord(at,now);return day==='Today'?clock(at):`${day} ${clock(at)}`;};
  const step=(by:number)=>setPicked((index+by+focus.length)%focus.length);
 
@@ -81,22 +77,13 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
  const kinds=Object.entries(reportedWeek.reduce<Record<string,number>>((all,t)=>({...all,[t.category]:(all[t.category]??0)+1}),{})).sort((a,b)=>b[1]-a[1]).slice(0,3);
 
  return <div className="home home-staff">
-  <section className="home-hero" aria-labelledby="home-title">
-   <Contours/>
-   <div className="home-hero-in">
-    <div className="home-hero-copy">
-     <p className="home-eyebrow mono">{now?`${longDate(now)} · ${org.name}`:org.name}</p>
-     <h1 id="home-title" className="home-title">{headline}</h1>
-     <p className="home-lead">{lead}</p>
-     <div className="home-actions">
-      <button type="button" className="home-button is-primary" onClick={primary.go}>{primary.label}</button>
-      <button type="button" className="home-button" onClick={onReport}>Report an issue</button>
-     </div>
-     {latest&&<p className="home-note"><span className="mono">{when(latest.created_at)}</span> latest report, from {latest.building}.</p>}
-    </div>
-    <div className="home-hero-map">
-     <HeroMap sites={ws.sites} buildings={ws.buildings} pins={pins} selected={index} onSelect={setPicked} label="Campus map of the reports that need attention">
-      {card?<div className="home-card" aria-live="polite">
+  <HomeHero orgName={org.name} now={now} headline={headline} lead={lead}
+   workspace={ws} reports={focus} selected={index} onSelect={setPicked} actions={<>
+    <button type="button" className="home-button is-primary" onClick={primary.go}>{primary.label}</button>
+    <button type="button" className="home-button" onClick={onReport}>Report an issue</button>
+   </>}>
+   {tickets[0]&&<p className="home-note"><span className="mono">{when(tickets[0].created_at)}</span> latest report, from {tickets[0].building}.</p>}
+   {card&&<div className="home-card" aria-live="polite">
        <div className="home-card-top"><span className="home-card-kind"><i style={{background:`var(--color-category-${categorySlot(card.category)})`}} aria-hidden="true"/>{card.category}</span><span className="mono">{dayWord(card.created_at,now)}</span></div>
        <p className="home-card-time mono">{clock(card.created_at)}</p>
        <p className="home-card-issue">{card.title}</p>
@@ -112,13 +99,8 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
         <button type="button" className="home-card-go" onClick={()=>onOpen(card.id)}>{isReviewer&&needsReview(card)?'Review it':'Open it'}</button>
         <button type="button" className="home-card-step" aria-label="Next report" onClick={()=>step(1)} disabled={focus.length<2}><ChevronRight size={18}/></button>
        </div>
-      </div>:<div className="home-card is-quiet"><p className="home-card-issue">No open reports.</p><p className="home-card-place">When someone reports a problem, it shows up on this map.</p></div>}
-     </HeroMap>
-    </div>
-   </div>
-  </section>
-
-  <div className="home-section"><CampusModel/></div>
+      </div>}
+  </HomeHero>
 
   <section className="home-section" aria-labelledby="book-title">
    <div className="home-book">
@@ -163,7 +145,7 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
     <h2 id="review-title" className="home-h2">Ready when the review comes</h2>
     <p className="home-lead">Use these records for the weekly facilities review.</p>
     <ul className="home-review-list">
-     <li><button type="button" onClick={()=>onNavigate('reports')}><b>Report statistics</b><span>See report totals and time to resolution.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
+     {isAdmin&&<li><button type="button" onClick={()=>onNavigate('reports')}><b>Report statistics</b><span>See report totals and time to resolution.</span><ArrowRight size={18} aria-hidden="true"/></button></li>}
      <li><button type="button" onClick={()=>onNavigate('repairs')}><b>Repairs</b><span>Completed repairs, who recorded each fix and when.</span><ArrowRight size={18} aria-hidden="true"/></button></li>
      {isReviewer&&<li><button type="button" onClick={()=>onNavigate('insights:repeats')}><b>Repeats</b><span>Rooms with repeated problems.</span><ArrowRight size={18} aria-hidden="true"/></button></li>}
     </ul>
@@ -176,7 +158,7 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
      <p className="home-card-place">{waiting.building}, {waiting.room} · {dayWord(waiting.created_at,now)}</p>
      <div className="home-card-foot"><button type="button" className="home-card-go" onClick={()=>onOpen(waiting.id)}>Review it</button></div>
     </div>:<div className="home-card is-static is-quiet"><p className="home-card-issue">Nothing is waiting.</p><p className="home-card-place">{tickets.length?'No reports are waiting for review.':'No reports have arrived yet.'}</p></div>}
-    <div className="home-week">
+    {isAdmin&&<div className="home-week">
      <p className="home-week-title">This week</p>
      <p className="home-sub mono">{weekAgo?`${new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(weekAgo)} to ${new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'}).format(now)}`:org.name}</p>
      <dl className="home-week-figures">
@@ -187,7 +169,7 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
      </dl>
      {kinds.length>0&&<ul className="home-week-kinds">{kinds.map(([name,count])=><li key={name}><CategoryChip category={name}/><span className="mono">{count}</span></li>)}</ul>}
      <button type="button" className="home-button" onClick={onExport}><Download size={16} aria-hidden="true"/>Export CSV</button>
-    </div>
+    </div>}
    </div>
   </section>
  </div>;

@@ -1029,3 +1029,43 @@ test('only the main administrator can remove a request from the workspace and it
  cookie=reporterCookie;visitor=user(email);
  assert.equal((await get(`op=detail&org=${orgId}&id=${id}`)).status,404);
 });
+
+test('Silver Jubilee is added to Main campus with five visible floors and its own reporting outline',async()=>{
+ const orgId=PILOT_ORG_ID;
+ await signIn(ADMIN);
+ database.prepare("INSERT INTO sites(id,org_id,name,latitude,longitude,radius,enabled) VALUES ('main',?,'Main campus',13.13454,77.56772,260,1)").run(orgId);
+ database.prepare("INSERT INTO sites(id,org_id,name) VALUES ('other',?,'Other site')").run(orgId);
+ database.exec(migrations.at(-1));
+ database.exec(migrations.at(-1));
+ assert.equal(row("SELECT count(*) AS n FROM buildings WHERE footprint_key='sjb'").n,1);
+ const building=row("SELECT * FROM buildings WHERE footprint_key='sjb'");
+ assert.equal(building.site_id,'main');
+ assert.equal(building.name,'Silver Jubilee Block');
+ const ground=row("SELECT id FROM floors WHERE building_id=? AND name='Ground floor'",building.id);
+ const added=await post('save_location',{orgId,buildingId:building.id,floorId:ground.id,name:'Jubilee water purifier',kind:'water_purifier',private:false});
+ assert.equal(added.status,200);
+ const {id:qrLocationId}=await added.json();
+ const student='jubilee@bmsit.in';
+ approve(student);await signIn(student);
+ const workspace=await (await get(`op=workspace&org=${orgId}`)).json();
+ assert.ok(workspace.buildings.some(entry=>entry.id===building.id));
+ assert.deepEqual(workspace.floors.filter(floor=>floor.building_id===building.id).map(floor=>floor.name).sort(),
+  ['1st floor','2nd floor','3rd floor','4th floor','Ground floor']);
+ const startAt=(latitude,longitude)=>post('start_report',{orgId,qrLocationId,position:reportPosition({latitude,longitude})});
+ assert.equal((await startAt(13.13338,77.56708)).status,200);
+ assert.equal((await startAt(13.1334,77.56733)).status,422);
+});
+
+test('an existing Silver Jubilee alias keeps its building, floor, and facility IDs',()=>{
+ const orgId=PILOT_ORG_ID;
+ database.prepare("INSERT INTO sites(id,org_id,name) VALUES ('main',?,'Main campus')").run(orgId);
+ database.prepare("INSERT INTO buildings(id,org_id,site_id,name) VALUES ('existing-sjb',?,'main','SJB Block')").run(orgId);
+ database.exec("INSERT INTO floors (id,building_id,name) VALUES ('existing-floor','existing-sjb','Ground floor'),('terrace','existing-sjb','Terrace')");
+ database.prepare("INSERT INTO locations (id,org_id,building_id,floor,name) VALUES ('existing-facility',?,'existing-sjb','Ground floor','Entrance lift')").run(orgId);
+ database.exec(migrations.at(-1));
+ assert.equal(row("SELECT id FROM buildings WHERE name='Silver Jubilee Block'").id,'existing-sjb');
+ assert.equal(row("SELECT COUNT(*) n FROM buildings WHERE site_id='main'").n,1);
+ assert.equal(row("SELECT COUNT(*) n FROM floors WHERE building_id='existing-sjb'").n,6);
+ assert.equal(row("SELECT id FROM floors WHERE building_id='existing-sjb' AND name='Ground floor'").id,'existing-floor');
+ assert.equal(row("SELECT building_id FROM locations WHERE id='existing-facility'").building_id,'existing-sjb');
+});

@@ -19,7 +19,7 @@ These BMSIT floor presets are available under **Locations → Add building or zo
 | BSN Block | 6: ground to 5th |
 | Lab Block (CV Raman Block) | 6: ground to 5th |
 | Academic Block | 4: ground to 3rd |
-| SJB Block | 5: ground to 4th |
+| Silver Jubilee Block | 5: ground to 4th |
 | Boys’ Hostel A, B and C | Separate buildings with 3, 4 and 5 levels respectively, counting ground |
 
 Floor counts include the ground floor, as the pilot's main admin gave them. BSN Block's matches Seminar Hall 510 on its 5th floor, in the college's newsletters. SJB Block is placed at the Silver Jubilee wing beside the Academic Block on the campus map. You can add or rename floors in Locations when the campus layout changes.

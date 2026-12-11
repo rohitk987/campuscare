@@ -27,7 +27,7 @@ export const CAMPUS_BUILDINGS:readonly CampusBuilding[]=[
  namedOutline('bsn','BSN Block',['BSN','BS Narayan Block','B S Narayan Block'],6),
  namedOutline('lab','Lab Block (CV Raman Block)',['Lab Block','Laboratory Block','CV Raman Block','C V Raman Block','CV Raman Block (Lab Block)'],6),
  namedOutline('academic','Academic Block',['Main Block','Main Academic Block'],4),
- namedOutline('sjb','SJB Block',['SJB','Silver Jubilee Block','Silver Jubilee Wing','SJ Block'],5),
+ namedOutline('sjb','Silver Jubilee Block',['SJB','SJB Block','Silver Jubliee Block','Silver Jubilee Wing','SJ Block'],5),
  {key:'academic-extension',name:'Extended Academic Block',aliases:['Extended Academic'],latitude:null,longitude:null,radius:35,floors:[]},
  ...(['A','B','C'] as const).map((letter,index):CampusBuilding=>({
   key:'hostel-'+letter.toLowerCase(),name:`Boys’ Hostel ${letter} Block`,
