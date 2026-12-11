@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {ArrowRight,ChevronLeft,ChevronRight,Download} from 'lucide-react';
+import CampusModel from './campus-model';
 import HeroMap,{Contours} from './hero-map';
 import type {HeroPin} from './hero-map';
 import {CategoryChip,categorySlot} from './ui';
@@ -116,6 +117,8 @@ export default function StaffHome({org,ws,isAdmin,isReviewer,onOpen,onReport,onN
     </div>
    </div>
   </section>
+
+  <div className="home-section"><CampusModel/></div>
 
   <section className="home-section" aria-labelledby="book-title">
    <div className="home-book">

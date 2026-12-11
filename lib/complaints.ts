@@ -1,7 +1,7 @@
 import {all} from './server';
 import type {Complaint} from './models';
 
-type Viewer={userId:string;role:string;memberId:string;siteIds:string[]};
+type Viewer={userId:string;role:string;memberId:string;faculty?:number;siteIds:string[]};
 type ComplaintRow=Complaint;
 const batchSize=100;
 const selection=`SELECT c.*,l.name room,l.floor,b.name building,s.name site,m.name assignee_name,
@@ -13,8 +13,9 @@ const selection=`SELECT c.*,l.name room,l.floor,b.name building,s.name site,m.na
  JOIN buildings b ON b.id=l.building_id AND b.org_id=c.org_id
  JOIN sites s ON s.id=c.site_id AND s.org_id=c.org_id
  LEFT JOIN members m ON m.id=c.assignee_id AND m.org_id=c.org_id
- WHERE c.org_id=? AND c.site_id IN (SELECT value FROM json_each(?))
- AND (c.reporter_id=? OR ? IN ('admin','verifier') OR (?='technician' AND c.assignee_id=?) OR c.visibility='shared')`;
+ WHERE c.org_id=? AND c.deleted_at IS NULL AND c.site_id IN (SELECT value FROM json_each(?))
+ AND ((c.reporter_id=? AND (l.faculty_only=0 OR ?=1)) OR ? IN ('admin','verifier')
+ OR (?='technician' AND c.assignee_id=?) OR (l.faculty_only=0 AND c.visibility='shared'))`;
 
 /** Keep the full-history workspace contract shared by the web and native clients.
  * Apply authorization before reading, then exhaust bounded database batches.
@@ -26,7 +27,7 @@ export async function visibleComplaints(orgId:string,viewer:Viewer){
  let cursor:Pick<ComplaintRow,'id'|'created_at'>|undefined;
  for(;;){
   const cursorFilter=cursor?' AND (c.created_at<? OR (c.created_at=? AND c.id<?))':'';
-  const params=[viewer.role,viewer.role,viewer.memberId,orgId,JSON.stringify(viewer.siteIds),viewer.userId,viewer.role,viewer.role,viewer.memberId,
+  const params=[viewer.role,viewer.role,viewer.memberId,orgId,JSON.stringify(viewer.siteIds),viewer.userId,viewer.faculty??0,viewer.role,viewer.role,viewer.memberId,
    ...(cursor?[cursor.created_at,cursor.created_at,cursor.id]:[])];
   const batch=await all<ComplaintRow>(selection+cursorFilter+' ORDER BY c.created_at DESC,c.id DESC LIMIT '+batchSize,...params);
   tickets.push(...batch);

@@ -1,6 +1,7 @@
 'use client';
 import {useMemo,useState} from 'react';
 import type {KeyboardEvent} from 'react';
+import {mapOutline} from '@/lib/footprints';
 import {statusLabel} from '@/lib/domain';
 import type {Hotspot} from '@/lib/algorithms';
 import type {Building,Complaint,Site} from '@/lib/models';
@@ -52,15 +53,20 @@ export default function CampusMap({sites,buildings,points,tickets,hotspots,hidde
  if(!geo)return <div className="map-empty"><h3>No mapped locations yet</h3><p className="body-copy">Add a site boundary and buildings with coordinates in Locations to see the campus map.</p></div>;
  const bar=[10,25,50,100,200,500].find(m=>m*geo.scale>=70)||500,active=placed.find(p=>p.id===hover);
  // Building names draw after the hotspots so a hotspot ring never hides them.
- const mappedBuildings=buildings.filter(b=>b.latitude!=null&&b.longitude!=null).map(b=>{const c=geo.project(b.latitude!,b.longitude!);return {id:b.id,name:b.name,x:c.x,y:c.y,r:Math.max(10,b.radius*geo.scale)};});
+ const mappedBuildings=buildings.filter(b=>b.latitude!=null&&b.longitude!=null).map(b=>{
+  const centre=geo.project(b.latitude!,b.longitude!),outline=mapOutline(b.footprint_key);
+  const path=outline?.rings.map(ring=>ring.map(([lat,lon],i)=>{const p=geo.project(lat,lon);return `${i?'L':'M'}${p.x},${p.y}`;}).join(' ')+' Z').join(' ');
+  return {id:b.id,name:b.name,...centre,r:Math.max(10,b.radius*geo.scale),path};
+ });
  const key=(id:string)=>(e:KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onOpen(id);}};
  return <figure className="campus-map">
   <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label="Campus map of complaints, buildings and hotspots">
    <rect className="map-ground" x="0" y="0" width={W} height={H} rx="12"/>
    {sites.filter(s=>s.latitude!=null&&s.longitude!=null).map(s=>{const c=geo.project(s.latitude!,s.longitude!);return <g key={s.id} className="map-site"><circle cx={c.x} cy={c.y} r={s.radius*geo.scale}/><text x={c.x} y={c.y-s.radius*geo.scale+16} textAnchor="middle">{s.name}</text></g>;})}
-   {mappedBuildings.map(b=><circle key={b.id} className="map-building" cx={b.x} cy={b.y} r={b.r}/>)}
+   {mappedBuildings.map(b=>b.path?<path key={b.id} className="map-building" d={b.path} fillRule="evenodd"/>:<circle key={b.id} className="map-building" cx={b.x} cy={b.y} r={b.r}/>)}
    {hotspots.map((h,i)=>{const c=geo.project(h.latitude,h.longitude),r=Math.max(18,h.radius*geo.scale+16),tx=c.x+r*0.71,ty=c.y-r*0.71;return <g key={h.id} className="map-hotspot" aria-label={`Hotspot ${i+1}, ${h.members.length} reports`}><circle cx={c.x} cy={c.y} r={r}/><circle className="map-hotspot-tag" cx={tx} cy={ty} r="9"/><text x={tx} y={ty+4} textAnchor="middle">{i+1}</text></g>;})}
    {mappedBuildings.map(b=><text key={b.id} className="map-building-label" x={b.x} y={b.y-b.r-6} textAnchor="middle">{b.name}</text>)}
+   {mappedBuildings.some(b=>b.path)&&<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer"><text x={W-12} y={H-12} textAnchor="end" fontSize="10" fill="currentColor">© OpenStreetMap contributors</text></a>}
    {placed.map(p=><g key={p.id} className={'map-point is-'+statusGroup(p.ticket!)+(hover===p.id?' is-hover':'')} transform={`translate(${p.x} ${p.y})`} tabIndex={0} role="button" aria-label={`${p.ticket!.ticket_no}, ${p.ticket!.title}, ${statusLabel(p.ticket!)}`} onMouseEnter={()=>setHover(p.id)} onMouseLeave={()=>setHover(null)} onFocus={()=>setHover(p.id)} onBlur={()=>setHover(null)} onClick={()=>onOpen(p.id)} onKeyDown={key(p.id)}><circle className="hit" r="14"/><circle className="dot" r="7"/></g>)}
    <g className="map-scale" transform={`translate(${PAD} ${H-PAD/2})`}><line x1="0" x2={bar*geo.scale} y1="0" y2="0"/><text x={bar*geo.scale+8} y="4">{bar} m</text></g>
   </svg>

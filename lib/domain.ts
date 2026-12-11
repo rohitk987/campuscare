@@ -1,23 +1,47 @@
+import {insideFootprint,mapOutline} from './footprints.ts';
+
 export const categories=['Electrical','Plumbing','Furniture','Classroom technology','Drinking water','Appliances','Lifts','Gym equipment','Other'];
 export const roles=['admin','verifier','technician','reporter'];
 export type Position={latitude:number;longitude:number;accuracy:number;timestamp:number};
 export type SiteBoundary={enabled:number;latitude:number|null;longitude:number|null;radius:number};
-export type BuildingBoundary={latitude:number|null;longitude:number|null;radius:number};
+export type BuildingBoundary={latitude:number|null;longitude:number|null;radius:number;footprint_key?:string|null};
 export type AccessMember={id:string;role:string;site_scope:string};
 export type ComplaintState={status:string;verification:string;reopen:string;assignee_id:string|null};
 export type TransitionArguments={assigneeId?:string;duplicateId?:string};
 export type TransitionPatch={verification?:string;status?:string;reopen?:string;duplicate_id?:string;assignee_id?:string;resolved_at?:number|null;priority?:string;updated_at?:number;last_event_id?:string;[key:string]:string|number|null|undefined};
 export function distance(a:{latitude:number;longitude:number},b:{latitude:number;longitude:number}){const rad=Math.PI/180,p=(b.latitude-a.latitude)*rad,q=(b.longitude-a.longitude)*rad;const h=Math.sin(p/2)**2+Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin(q/2)**2;return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(Math.max(0,1-h)));}
-export function checkPosition(p:Position,site:SiteBoundary,maxAccuracy=50,now=Date.now()){
+function validateReading(p:Position,maxAccuracy:number,now:number){
  if(![p.latitude,p.longitude,p.accuracy,p.timestamp].every(Number.isFinite)||Math.abs(p.latitude)>90||Math.abs(p.longitude)>180||p.accuracy<=0)throw new Error('Invalid location reading.');
  if(now-p.timestamp>30000||p.timestamp-now>10000)throw new Error('Your location reading has expired. Please check your location again.');
- if(!site.enabled||site.latitude==null||site.longitude==null)throw new Error('An administrator must configure and enable this site’s reporting boundary first.');
  if(p.accuracy>maxAccuracy)throw new Error(`Location accuracy is ±${Math.round(p.accuracy)} m. Move to a clearer area and retry (required: ±${maxAccuracy} m or better).`);
+}
+export function checkBuildingPosition(p:Position,building:BuildingBoundary,name:string,maxAccuracy=50,now=Date.now()){
+ const outline=mapOutline(building.footprint_key);
+ if((!outline&&(building.latitude==null||building.longitude==null))||(building.footprint_key&&!outline))throw new Error(`An administrator must map the boundary for ${name} before you can report there.`);
+ validateReading(p,maxAccuracy,now);
+ // Indoor accuracy can extend past the building. The reported point itself must be inside.
+ if(outline?!insideFootprint(p.latitude,p.longitude,outline):distance(p,{latitude:building.latitude!,longitude:building.longitude!})>building.radius){
+  throw new Error(`Your phone’s location reading is outside ${name}. Go inside the building and try again.`);
+ }
+}
+export function checkPosition(p:Position,site:SiteBoundary,maxAccuracy=50,now=Date.now()){
+ if(!site.enabled||site.latitude==null||site.longitude==null)throw new Error('An administrator must configure and enable this site’s reporting boundary first.');
+ validateReading(p,maxAccuracy,now);
  const d=distance(p,{latitude:site.latitude!,longitude:site.longitude!});if(d-p.accuracy>site.radius)throw new Error('You appear to be outside this site. You can still track existing complaints from anywhere.');
  if(d+p.accuracy>site.radius)throw new Error('Your location overlaps the site boundary. Move further inside and check again.');
  return {distance:Math.round(d),result:'passed'};
 }
-export function buildingCandidates<T extends BuildingBoundary>(p:Position,buildings:T[]){return buildings.filter(b=>b.latitude!=null&&b.longitude!=null&&distance(p,{latitude:b.latitude,longitude:b.longitude})<=b.radius+p.accuracy).map(b=>({...b,confident:distance(p,{latitude:b.latitude!,longitude:b.longitude!})+p.accuracy<=b.radius}));}
+export function buildingCandidates<T extends BuildingBoundary>(p:Position,buildings:T[]){
+ return buildings.flatMap(b=>{
+  if(b.footprint_key){
+   const outline=mapOutline(b.footprint_key);
+   return outline&&insideFootprint(p.latitude,p.longitude,outline)?[{...b,confident:true}]:[];
+  }
+  if(b.latitude==null||b.longitude==null)return [];
+  const meters=distance(p,{latitude:b.latitude,longitude:b.longitude});
+  return meters<=b.radius+p.accuracy?[{...b,confident:meters+p.accuracy<=b.radius}]:[];
+ });
+}
 export function withinScope(member:AccessMember,siteId:string){return member.role==='admin'||member.site_scope==='*'||member.site_scope.split(',').includes(siteId);}
 const statusLabels:Record<string,string>={awaiting_assignment:'Awaiting assignment',assigned:'Assigned',in_progress:'In progress',on_hold:'On hold',resolved:'Resolved',closed:'Closed'};
 export function statusLabel(t:Pick<ComplaintState,'reopen'|'verification'|'status'>){if(t.reopen==='pending')return 'Reopening requested';if(t.verification==='pending')return 'Pending verification';if(t.verification==='needs_info')return 'Needs information';if(t.verification==='not_confirmed')return 'Not confirmed';if(t.verification==='duplicate')return 'Duplicate';return statusLabels[t.status]||'Submitted';}

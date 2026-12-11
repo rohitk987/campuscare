@@ -72,7 +72,8 @@ async function bundleRoute(entry){
 }
 const campus=await bundleRoute('app/api/campuscare/route.ts');
 const access=await bundleRoute('app/api/access/route.ts');
-const migrations=await Promise.all(['0000_flaky_talisman.sql','0001_rare_wind_dancer.sql','0002_overconfident_franklin_storm.sql','0003_member_direct_sign_in.sql'].map(file=>readFile(new URL('../drizzle/'+file,import.meta.url),'utf8')));
+const journal=JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8'));
+const migrations=await Promise.all(journal.entries.map(({tag})=>readFile(new URL('../drizzle/'+tag+'.sql',import.meta.url),'utf8')));
 const user=(email,id=email)=>({userId:id,email,displayName:'Test member',fullName:'Test member'});
 const get=query=>campus.GET(new Request('https://campus.test/api/campuscare?'+query));
 const accessGet=(op='status')=>access.GET(new Request('https://campus.test/api/access?op='+op));
@@ -741,4 +742,290 @@ test('insights and per-complaint analysis are limited to verifiers and administr
  assert.ok(insights.tickets.some(t=>t.id===id));assert.ok(Array.isArray(insights.hotspots));assert.ok(Array.isArray(insights.assignments.suggestions));
  const detail=await (await get(`op=detail&org=${PILOT_ORG_ID}&id=${id}`)).json();
  assert.equal(detail.analysis.photoHash,'00ff00ff00ff00ff');assert.equal(typeof detail.analysis.priority.score,'number');assert.ok(detail.analysis.priority.factors.length>0);
+});
+
+test('administrators add and rename empty floors and edit facilities without changing their QR ID',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,buildingId='building-mapped';
+ assert.equal((await post('save_building',{orgId,siteId:'mapped',name:'Lab Block',latitude:null,longitude:null,radius:35})).status,200);
+ assert.equal((await post('save_floor',{orgId,buildingId,name:'Sixth floor'})).status,200);
+ let workspace=await (await get(`op=workspace&org=${orgId}`)).json();
+ const floor=workspace.floors.find(f=>f.name==='6th floor');
+ assert.ok(floor);
+ assert.equal(workspace.locations.some(l=>l.floor===floor.name),false);
+ assert.equal((await post('save_floor',{orgId,buildingId,name:'sixth floor'})).status,409);
+
+ const facility={orgId,buildingId,floorId:floor.id,name:'West water purifier',kind:'water_purifier',private:false};
+ assert.equal((await post('save_location',facility)).status,200);
+ const id=row('SELECT id FROM locations WHERE name=?',facility.name).id;
+ assert.equal((await post('save_floor',{orgId,buildingId,id:floor.id,name:'Terrace'})).status,200);
+ assert.equal((await post('save_location',{...facility,id,name:'East water purifier'})).status,200);
+ workspace=await (await get(`op=workspace&org=${orgId}`)).json();
+ assert.deepEqual(workspace.locations.find(l=>l.id===id),{
+  id,org_id:orgId,building_id:buildingId,floor:'Terrace',name:'East water purifier',private:0,kind:'water_purifier',faculty_only:0,
+ });
+ assert.equal((await post('add_location',{orgId,buildingId,floor:'Ground',name:'Front lift 1',private:false})).status,200);
+ assert.ok(row('SELECT id FROM floors WHERE building_id=? AND name=?',buildingId,'Ground floor'));
+});
+
+test('faculty-only facilities enforce approved membership on listings, capture, submit and complaint access',async()=>{
+ await signIn(ADMIN);
+ const adminCookie=cookie;
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,buildingId='building-mapped',facultyEmail='faculty@bmsit.in';
+ assert.equal((await post('save_floor',{orgId,buildingId,name:'Ground floor'})).status,200);
+ const floorId=row('SELECT id FROM floors WHERE building_id=?',buildingId).id;
+ assert.equal((await post('save_location',{orgId,buildingId,floorId,id:'room-mapped',name:'Faculty room',kind:'faculty_room',private:false,faculty_only:true})).status,200);
+ assert.equal((await post('invite_member',{orgId,name:'Test faculty',email:facultyEmail,role:'reporter',site_scope:'*',faculty:true})).status,200);
+
+ const student='student-only@bmsit.in';
+ approve(student);
+ const studentCookie=await signIn(student);
+ let workspace=await (await get(`op=workspace&org=${orgId}`)).json();
+ assert.equal(workspace.locations.some(l=>l.id==='room-mapped'),false);
+ const studentSession=(await startReport()).sessionId;
+ assert.equal((await captureReport(studentSession)).status,404);
+
+ const facultyCookie=await signIn(facultyEmail);
+ workspace=await (await get(`op=workspace&org=${orgId}`)).json();
+ assert.equal(workspace.locations.some(l=>l.id==='room-mapped'),true);
+ const facultySession=(await startReport()).sessionId;
+ assert.equal((await captureReport(facultySession)).status,200);
+ const submitted=await submitReport(facultySession);
+ assert.equal(submitted.status,200);
+ const {id}=await submitted.json();
+ assert.equal(row('SELECT visibility FROM complaints WHERE id=?',id).visibility,'private');
+ const detail=`op=detail&org=${orgId}&id=${id}`;
+ cookie=studentCookie;
+ assert.equal((await get(detail)).status,404);
+ assert.equal((await get(`op=photo&org=${orgId}&id=${id}`)).status,404);
+ cookie=adminCookie;
+ assert.equal((await get(detail)).status,200);
+ cookie=facultyCookie;
+ const pending=(await startReport()).sessionId;
+ assert.equal((await captureReport(pending)).status,200);
+ approve(facultyEmail); // Keep ordinary reporter access after faculty approval is revoked.
+ const memberId=row('SELECT id FROM members WHERE email=?',facultyEmail).id;
+ cookie=adminCookie;
+ assert.equal((await post('update_member',{orgId,memberId,role:'reporter',site_scope:'*',active:true,faculty:false})).status,200);
+ cookie=facultyCookie;
+ assert.equal((await submitReport(pending)).status,404);
+ assert.equal((await get(detail)).status,404);
+});
+
+test('room creation rejects concurrent duplicates and keeps existing QR IDs',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,buildingId='building-mapped';
+ const inputs={orgId,buildingId,floor:'Ground floor',private:false};
+ const results=await Promise.all([
+  post('add_location',{...inputs,name:'Front lift 1'}),
+  post('add_location',{...inputs,floor:'GROUND FLOOR',name:' FRONT  LIFT 1 '}),
+ ]);
+ assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+ const {id}=await results.find(r=>r.ok).json();
+ assert.equal(row("SELECT count(*) n FROM locations WHERE building_id=? AND name LIKE 'front lift 1'",buildingId).n,1);
+ const newFloor=await post('save_floor',{orgId,buildingId,name:'6th floor'});
+ const {id:floorId}=await newFloor.json();
+ const second=await post('save_location',{...inputs,floorId,name:'Front lift 1',kind:'lift'});
+ assert.equal(second.status,200);
+ const edit=await post('save_location',{...inputs,id,floorId,name:'Front lift 1',kind:'lift'});
+ assert.equal(edit.status,409);
+ assert.equal(row('SELECT floor FROM locations WHERE id=?',id).floor,'Ground floor');
+});
+
+test('the facility migration registers existing floors without replacing rooms or QR IDs',()=>{
+ const legacy=new DatabaseSync(':memory:');
+ try{
+  for(const migration of migrations.slice(0,4))legacy.exec(migration);
+  legacy.prepare('INSERT INTO organisations(id,name,type,creator,created_at) VALUES(?,?,?,?,?)').run(PILOT_ORG_ID,'BMSIT','College','fixture',now);
+  legacy.prepare('INSERT INTO sites(id,org_id,name) VALUES(?,?,?)').run('campus',PILOT_ORG_ID,'Campus');
+  legacy.prepare('INSERT INTO buildings(id,org_id,site_id,name) VALUES(?,?,?,?)').run('bsn',PILOT_ORG_ID,'campus','BSN');
+  const room=legacy.prepare('INSERT INTO locations(id,org_id,building_id,floor,name) VALUES(?,?,?,?,?)');
+  room.run('room-g01',PILOT_ORG_ID,'bsn','Ground floor','G01');
+  room.run('room-g02',PILOT_ORG_ID,'bsn','Ground floor','G02');
+  room.run('room-101',PILOT_ORG_ID,'bsn','First floor','101');
+  room.run('room-102',PILOT_ORG_ID,'bsn','1st floor','102');
+  room.run('legacy-classrooms',PILOT_ORG_ID,'bsn','First floor','Classrooms and labs');
+  room.run('legacy-corridor',PILOT_ORG_ID,'bsn','First floor','Corridor and stairs');
+  room.run('legacy-washrooms',PILOT_ORG_ID,'bsn','First floor','Washrooms');
+  room.run('real-washrooms',PILOT_ORG_ID,'bsn','Ground floor','Washrooms');
+  room.run('room-601',PILOT_ORG_ID,'bsn','6th floor','601');
+  for(const migration of migrations.slice(4))legacy.exec(migration);
+  assert.deepEqual(legacy.prepare('SELECT name FROM floors ORDER BY name').all().map(row=>row.name),['1st floor','6th floor','Ground floor']);
+  assert.deepEqual(legacy.prepare('SELECT id FROM locations WHERE archived=0 ORDER BY id').all().map(row=>row.id),['real-washrooms','room-101','room-102','room-601','room-g01','room-g02']);
+  assert.deepEqual(legacy.prepare('SELECT id FROM locations WHERE archived=1 ORDER BY id').all().map(row=>row.id),['legacy-classrooms','legacy-corridor','legacy-washrooms']);
+  assert.equal(legacy.prepare("SELECT floor FROM locations WHERE id='room-101'").get().floor,'1st floor');
+  assert.equal(legacy.prepare("SELECT footprint_key FROM buildings WHERE id='bsn'").get().footprint_key,'bsn');
+ }finally{
+  legacy.close();
+ }
+});
+
+test('a room QR requires a fresh fix inside the building without a campus boundary or floor check',async()=>{
+ await reportAsStudent();
+ const startQr=position=>post('start_report',{orgId:PILOT_ORG_ID,qrLocationId:'upper-room',position});
+ // About 36 m from the centre, outside the 25 m building but inside the 100 m campus.
+ const elsewhere=reportPosition({latitude:13.00032,accuracy:25});
+ const rejected=await startQr(elsewhere);
+ assert.equal(rejected.status,422);
+ assert.match((await rejected.json()).error,/outside .*Go inside the building/);
+ assert.equal((await startQr(reportPosition({timestamp:now-30_001}))).status,422);
+ assert.equal((await startQr(reportPosition({accuracy:60}))).status,422);
+ assert.equal(row('SELECT COUNT(*) n FROM report_sessions').n,0);
+
+ // The point is inside the building, even though the accuracy circle extends beyond it.
+ // QR reporting uses the building independently of the mapped site circle.
+ const inside=reportPosition({latitude:13.00018,accuracy:25});
+ database.prepare('UPDATE sites SET radius=15 WHERE id=?').run('mapped');
+ const opened=await startQr(inside);
+ assert.equal(opened.status,200);
+ const {sessionId}=await opened.json();
+ assert.equal(row('SELECT qr_location_id FROM report_sessions WHERE id=?',sessionId).qr_location_id,'upper-room');
+ assert.equal((await captureReport(sessionId,{locationId:'room-mapped',position:inside})).status,400);
+ assert.equal((await captureReport(sessionId,{locationId:'upper-room',position:elsewhere})).status,422);
+ assert.equal(storedPhotos.size,0);
+ assert.equal((await captureReport(sessionId,{locationId:'upper-room',position:inside})).status,200);
+ assert.equal((await submitReport(sessionId)).status,400);
+
+ const submitted=await submitReport(sessionId,{locationId:'upper-room'});
+ assert.equal(submitted.status,200);
+ const {id}=await submitted.json();
+ assert.equal(row('SELECT location_id FROM complaints WHERE id=?',id).location_id,'upper-room');
+});
+
+test('manual selection cannot use an overlapping accuracy circle to report from outside a building',async()=>{
+ await reportAsStudent();
+ const {sessionId}=await startReport();
+ const outside=reportPosition({latitude:13.00032,accuracy:25});
+ assert.equal((await captureReport(sessionId,{position:outside})).status,422);
+ assert.equal(storedPhotos.size,0);
+});
+
+test('a QR report still needs building mapping, reporting enabled, and access to the room',async()=>{
+ await reportAsStudent();
+ const startQr=()=>post('start_report',{orgId:PILOT_ORG_ID,qrLocationId:'room-mapped',position:reportPosition()});
+ database.prepare('UPDATE buildings SET latitude=NULL,longitude=NULL WHERE id=?').run('building-mapped');
+ assert.equal((await startQr()).status,422);
+ database.prepare('UPDATE buildings SET latitude=13,longitude=77 WHERE id=?').run('building-mapped');
+ database.prepare('UPDATE sites SET enabled=0 WHERE id=?').run('mapped');
+ assert.equal((await startQr()).status,422);
+ database.prepare('UPDATE sites SET enabled=1 WHERE id=?').run('mapped');
+ database.prepare('UPDATE locations SET faculty_only=1 WHERE id=?').run('room-mapped');
+ assert.equal((await startQr()).status,404);
+ database.prepare('UPDATE locations SET faculty_only=0 WHERE id=?').run('room-mapped');
+ const opened=await startQr();
+ assert.equal(opened.status,200);
+ const {sessionId}=await opened.json();
+ assert.equal((await captureReport(sessionId)).status,200);
+ database.prepare('UPDATE buildings SET latitude=14 WHERE id=?').run('building-mapped');
+ assert.equal((await submitReport(sessionId)).status,422);
+});
+
+test('named BMSIT preset creates a mapped block and QR reports use the saved outline',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,siteId='mapped';
+ const created=await post('save_building',{orgId,siteId,name:'BSN Block',latitude:null,longitude:null,radius:35});
+ assert.equal(created.status,200);
+ const {id:buildingId}=await created.json();
+ assert.equal(row('SELECT footprint_key FROM buildings WHERE id=?',buildingId).footprint_key,'bsn');
+ const ground=row('SELECT id FROM floors WHERE building_id=? AND name=?',buildingId,'Ground floor');
+ assert.ok(ground);
+ const room=await post('save_location',{orgId,buildingId,floorId:ground.id,name:'CR303',private:false,kind:'classroom'});
+ assert.equal(room.status,200);
+ const {id:locationId}=await room.json();
+ const student='map-test@bmsit.in';
+ approve(student);
+ await signIn(student);
+ const start=position=>post('start_report',{orgId,qrLocationId:locationId,position:reportPosition(position)});
+ // West of the BSN outline yet close enough to fit its old 50 m circle.
+ const outside={latitude:13.13399,longitude:77.56773,accuracy:25};
+ assert.equal((await start(outside)).status,422);
+ const inside={latitude:13.13399,longitude:77.56804,accuracy:25};
+ const opened=await start(inside);
+ assert.equal(opened.status,200);
+ const {sessionId}=await opened.json();
+ assert.equal((await captureReport(sessionId,{locationId,position:reportPosition(outside)})).status,422);
+ assert.equal((await captureReport(sessionId,{locationId,position:reportPosition(inside)})).status,200);
+ assert.equal((await submitReport(sessionId,{locationId})).status,200);
+});
+
+test('hostel outlines require a letter assignment and cannot be shared by two blocks',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const setup={orgId:PILOT_ORG_ID,siteId:'mapped',latitude:null,longitude:null,radius:35};
+ const a=await post('save_building',{...setup,name:'Boys’ Hostel A Block'});
+ assert.equal(a.status,200);
+ const {id}=await a.json();
+ assert.equal(row('SELECT footprint_key FROM buildings WHERE id=?',id).footprint_key,null);
+ assert.equal((await post('save_building',{...setup,id,name:'Boys’ Hostel A Block',footprintKey:'hostel-north'})).status,200);
+ const b=await post('save_building',{...setup,name:'Boys’ Hostel B Block',footprintKey:'hostel-north'});
+ assert.equal(b.status,409);
+ const c=await post('save_building',{...setup,name:'Boys’ Hostel C Block',footprintKey:'hostel-west'});
+ assert.equal(c.status,200);
+ const {id:cId}=await c.json();
+ assert.equal(row('SELECT count(*) n FROM floors WHERE building_id=?',cId).n,5);
+ assert.equal((await post('save_building',{...setup,name:'Unrelated building',footprintKey:'hostel-southeast'})).status,400);
+});
+
+test('a faculty washroom is private and does not allow student QR reporting',async()=>{
+ await signIn(ADMIN);
+ mappedFacility();
+ const orgId=PILOT_ORG_ID,buildingId='building-mapped';
+ const created=await post('save_location',{orgId,buildingId,floor:'Ground floor',name:'Faculty washroom',kind:'faculty_washroom',private:false});
+ assert.equal(created.status,200);
+ const {id}=await created.json();
+ assert.deepEqual({...row('SELECT faculty_only,private FROM locations WHERE id=?',id)},{faculty_only:1,private:1});
+ const student='washroom-test@bmsit.in';
+ approve(student);
+ await signIn(student);
+ assert.equal((await post('start_report',{orgId,qrLocationId:id,position:reportPosition()})).status,404);
+});
+
+test('retired facilities stay in complaint history but cannot be used for new reports',async()=>{
+ await reportAsStudent();
+ const opened=await startReport();
+ assert.equal((await captureReport(opened.sessionId)).status,200);
+ const submitted=await submitReport(opened.sessionId);
+ assert.equal(submitted.status,200);
+ const {id}=await submitted.json();
+ const pending=await startReport();
+ assert.equal((await captureReport(pending.sessionId)).status,200);
+ database.prepare("UPDATE locations SET archived=1 WHERE id='room-mapped'").run();
+ const workspace=await (await get(`op=workspace&org=${PILOT_ORG_ID}`)).json();
+ assert.equal(workspace.locations.some(location=>location.id==='room-mapped'),false);
+ assert.equal(workspace.tickets.some(ticket=>ticket.id===id),true);
+ assert.equal((await post('start_report',{orgId:PILOT_ORG_ID,qrLocationId:'room-mapped',position:reportPosition()})).status,410);
+ assert.equal((await submitReport(pending.sessionId)).status,410);
+});
+
+test('only the main administrator can remove a request from the workspace and its evidence routes',async()=>{
+ const email=await reportAsStudent();
+ const reporterCookie=cookie;
+ const opened=await startReport();
+ assert.equal((await captureReport(opened.sessionId)).status,200);
+ const submitted=await submitReport(opened.sessionId);
+ assert.equal(submitted.status,200);
+ const {id}=await submitted.json();
+ const orgId=PILOT_ORG_ID;
+ const request={orgId,ticketId:id,version:1};
+ assert.equal((await post('delete_ticket',request)).status,403);
+ await signIn(ADMIN);
+ const adminCookie=cookie;
+ assert.equal((await post('invite_member',{orgId,name:'Other admin',email:'other.admin@bmsit.in',role:'admin',site_scope:'*'})).status,200);
+ await signIn('other.admin@bmsit.in');
+ assert.equal((await post('delete_ticket',request)).status,403);
+ cookie=adminCookie;visitor=user(ADMIN);
+ assert.equal((await post('delete_ticket',{...request,version:2})).status,409);
+ assert.equal((await post('delete_ticket',request)).status,200);
+ assert.equal(row("SELECT COUNT(*) n FROM events WHERE complaint_id=? AND action='delete'",id).n,1);
+ assert.ok(row('SELECT deleted_at FROM complaints WHERE id=?',id).deleted_at);
+ const workspace=await (await get(`op=workspace&org=${orgId}`)).json();
+ assert.equal(workspace.tickets.some(ticket=>ticket.id===id),false);
+ assert.equal((await get(`op=detail&org=${orgId}&id=${id}`)).status,404);
+ assert.equal((await get(`op=photo&org=${orgId}&id=${id}`)).status,404);
+ cookie=reporterCookie;visitor=user(email);
+ assert.equal((await get(`op=detail&org=${orgId}&id=${id}`)).status,404);
 });

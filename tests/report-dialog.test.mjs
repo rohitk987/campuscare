@@ -4,13 +4,13 @@ import {build} from 'esbuild';
 
 // Drive the production report form with a small hook renderer. UI components are placeholders; the room from a
 // scanned QR code, the location check and the step logic are real.
-let hooks=[],cursor=0,dirty=false,tree,props,calls,candidates;
+let hooks=[],cursor=0,dirty=false,tree,props,calls,candidates,locationError;
 const harness={
  useState(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:typeof initial==='function'?initial():initial};return [hooks[index].value,next=>{hooks[index].value=typeof next==='function'?next(hooks[index].value):next;dirty=true;}];},
  useRef(initial){const index=cursor++;if(!hooks[index])hooks[index]={value:{current:initial}};return hooks[index].value;},
  useMemo(factory,deps){const index=cursor++,previous=hooks[index];if(!previous||deps.some((value,i)=>!Object.is(value,previous.deps[i])))hooks[index]={deps,value:factory()};return hooks[index].value;},
  useEffect(){},
- async api(action,data){calls.push({action,data});if(action==='start_report')return {sessionId:'session-1',candidates,accuracy:12};return {ok:true};},
+ async api(action,data){calls.push({action,data});if(action==='start_report'){if(locationError)throw new Error(locationError);return {sessionId:'session-1',candidates:data.qrLocationId?[]:candidates,accuracy:12};}return {ok:true};},
  toast:{success(){},error(){}},
 };
 globalThis.__campuscareReportDialogTest=harness;
@@ -46,13 +46,14 @@ const workspace={sites:[{id:'campus',name:'BMSIT campus',enabled:1}],
  buildings:[{id:'bsn',site_id:'campus',name:'BSN Block'},{id:'library',site_id:'campus',name:'Library'}],
  locations:[{id:'bsn-301',building_id:'bsn',floor:'3rd floor',name:'BSN 301',private:0},{id:'bsn-302',building_id:'bsn',floor:'3rd floor',name:'BSN 302',private:0},{id:'babbage',building_id:'bsn',floor:'4th floor',name:'Charles Babbage Lab',private:0},{id:'reading',building_id:'library',floor:'1st floor',name:'Reading hall',private:0}],
  tickets:[],members:[],notifications:[],following:[],categories:[]};
-const bsn={id:'bsn',name:'BSN Block',confident:true},library={id:'library',name:'Library',confident:true};
-beforeEach(()=>{hooks=[];calls=[];candidates=[bsn];props={org,workspace,place:'bsn-301',onClose(){},onCreated(){},onFollow(){}};render();});
+const bsn={id:'bsn',name:'BSN Block',confident:true};
+beforeEach(()=>{hooks=[];calls=[];candidates=[bsn];locationError='';props={org,workspace,place:'bsn-301',onClose(){},onCreated(){},onFollow(){}};render();});
 
 test('a scanned room replaces the site, building, floor and room choices but keeps the location check',async()=>{
  assert.equal(field('Site'),null);assert.equal(place().props.room.name,'BSN 301');assert.equal(place().props.building,'BSN Block');
  await button('Check my location').props.onClick();await flush();
- assert.deepEqual(calls.map(c=>[c.action,c.data.siteId]),[['start_report','campus']],'the check runs against the room’s site');
+ assert.deepEqual(calls.map(c=>[c.action,c.data.qrLocationId]),[['start_report','bsn-301']]);
+ assert.equal(Object.hasOwn(calls[0].data,'siteId'),false,'the server derives the building from the room');
  for(const label of ['Building or zone','Floor','Room or area'])assert.equal(field(label),null,label);
  assert.ok(field('Category'));assert.ok(place(),'the room stays on show');
  submitStep();await flush();
@@ -60,12 +61,12 @@ test('a scanned room replaces the site, building, floor and room choices but kee
 });
 
 test('a reading outside the scanned room’s building stops the report there',async()=>{
- candidates=[library];
+ locationError='Your phone’s location reading is outside BSN Block. Go inside the building and try again.';
  await button('Check my location').props.onClick();await flush();
- assert.match(error(),/doesn’t place you in BSN Block, so you can’t report BSN 301 from here/);
+ assert.match(error(),/outside BSN Block/);
  assert.equal(field('Category'),null,'no description step');assert.equal(field('Building or zone'),null,'no other building offered');
  assert.ok(place(),'still the scanned room');assert.ok(button('Check my location'),'the same check can run again');
- candidates=[bsn];
+ locationError='';
  await button('Check my location').props.onClick();await flush();
  assert.ok(field('Category'),'a reading inside the block goes on');assert.equal(error(),'');
 });
@@ -73,9 +74,9 @@ test('a reading outside the scanned room’s building stops the report there',as
 test('a scanned report offers no way to swap the room for another',async()=>{
  const escapes=()=>find(node=>typeof node.props?.onClick==='function'&&/place|room|building/i.test(text(node.props.children)));
  assert.equal(escapes(),null,'before the check');assert.equal(place().props.onAction,undefined);
- candidates=[library];await button('Check my location').props.onClick();await flush();
+ locationError='Your phone’s location reading is outside BSN Block. Go inside the building and try again.';await button('Check my location').props.onClick();await flush();
  assert.equal(escapes(),null,'after a failed check');
- candidates=[bsn];await button('Check my location').props.onClick();await flush();
+ locationError='';await button('Check my location').props.onClick();await flush();
  assert.equal(escapes(),null,'after a passing check');
  for(const label of ['Site','Building or zone','Floor','Room or area'])assert.equal(field(label),null,label);
 });

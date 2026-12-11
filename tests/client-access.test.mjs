@@ -35,13 +35,13 @@ const iconNames=source.match(/import \{([^}]+)\} from 'lucide-react'/)[1].split(
 const uiNames=['Sidebar','SidebarContent','SidebarFooter','SidebarHeader','SidebarInset','SidebarMenu','SidebarMenuButton','SidebarMenuItem','SidebarProvider','SidebarTrigger','Button','Input','Table','TableBody','TableCell','TableHead','TableHeader','TableRow','DropdownMenu','DropdownMenuTrigger','DropdownMenuContent','DropdownMenuItem','DropdownMenuSeparator','DropdownMenuLabel','Tabs','TabsList','TabsTrigger','Dialog','DialogContent','DialogHeader','DialogTitle','DialogDescription','AlertDialog','AlertDialogContent','AlertDialogHeader','AlertDialogTitle','AlertDialogDescription','AlertDialogFooter','AlertDialogCancel','AlertDialogAction','Toaster','Picker','Field','Empty','Busy','VerificationPanel','StudentAccessPanel'];
 const placeholders=names=>names.map(name=>`export function ${name}(){return null;}`).join('\n');
 const bundle=await build({entryPoints:['app/campuscare.tsx'],bundle:true,write:false,format:'esm',platform:'node',jsx:'automatic',plugins:[{name:'client-test-boundaries',setup(plugin){
- plugin.onResolve({filter:/^(react(?:\/jsx-runtime)?|lucide-react|sonner|next\/image|@\/components\/ui\/.*|\.\/ui|\.\/access-panel|\.\/signin-panel|\.\/access-client|\.\/admin-dialog|\.\/report-dialog|\.\/ticket-sheet|\.\/insights-panel|\.\/app-header|\.\/home-staff|\.\/home-student|\.\/more-pages|\.\/scroll-feel|\.\/qr-labels|\.\/room-survey)$/},args=>({path:args.path,namespace:'client-boundary'}));
+ plugin.onResolve({filter:/^(react(?:\/jsx-runtime)?|lucide-react|sonner|next\/image|@\/components\/ui\/.*|\.\/ui|\.\/access-panel|\.\/signin-panel|\.\/access-client|\.\/admin-dialog|\.\/report-dialog|\.\/ticket-sheet|\.\/insights-panel|\.\/app-header|\.\/home-staff|\.\/home-student|\.\/more-pages|\.\/scroll-feel|\.\/qr-labels)$/},args=>({path:args.path,namespace:'client-boundary'}));
  plugin.onLoad({filter:/.*/,namespace:'client-boundary'},args=>{
   if(args.path==='react')return {contents:"export const {useState,useEffect,useRef,useCallback,useMemo}=globalThis.__campuscareClientTest;"};
   if(args.path==='react/jsx-runtime')return {contents:"export const jsx=(type,props)=>({type,props});export const jsxs=jsx;export const Fragment='fragment';"};
   if(args.path==='lucide-react')return {contents:placeholders(iconNames)};
   if(args.path==='next/image')return {contents:"export default function Image(){return null;}"};
-  if(args.path==='./ui')return {contents:placeholders(['Picker','Field','Empty','Busy','CategoryChip','PriorityBadge','Avatar','Meter','BrandMark','ThemeToggle'])+"\nexport const {api,read}=globalThis.__campuscareClientTest;export const initials=()=>'';export const ago=()=>'';"};
+  if(args.path==='./ui')return {contents:placeholders(['Picker','SelectField','Field','Empty','Busy','CategoryChip','PriorityBadge','Avatar','Meter','BrandMark','ThemeToggle'])+"\nexport const {api,read}=globalThis.__campuscareClientTest;export const initials=()=>'';export const ago=()=>'';"};
   if(args.path==='./access-panel')return {contents:placeholders(['VerificationPanel','StudentAccessPanel'])+"\nexport const {accessStatus}=globalThis.__campuscareClientTest;export const signOut=async()=>{};"};
   if(args.path==='./signin-panel')return {contents:"export default function VerificationPanel(){return null;}"};
   if(args.path==='./access-client')return {contents:"export const {accessStatus}=globalThis.__campuscareClientTest;export const signOut=async()=>{};"};
@@ -52,7 +52,6 @@ const bundle=await build({entryPoints:['app/campuscare.tsx'],bundle:true,write:f
   if(args.path==='./more-pages')return {contents:placeholders(['HelpPage','MapPage','ProfilePage','UpdatesPage'])};
   if(args.path==='./scroll-feel')return {contents:"export function useScrollFeel(){}"};
   if(args.path==='./qr-labels')return {contents:"export default function QrLabels(){return null;}"};
-  if(args.path==='./room-survey')return {contents:"export default function RoomSurvey(){return null;}"};
   return {contents:placeholders(uiNames)+"\nexport const toast={success(){},error:message=>globalThis.__campuscareClientTest.toastError(message)};"};
  });
 }}]});
