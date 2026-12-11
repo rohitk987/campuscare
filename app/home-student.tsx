@@ -21,14 +21,16 @@ const thing=(t:Complaint)=>(t.item||t.category).split(/\s+/).slice(0,2).join(' '
 export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Props){
  const now=useNow();
  const [picked,setPicked]=useState(0);
+ const [showReportMap,setShowReportMap]=useState(false);
  const mine=ws.tickets.filter(t=>t.own).sort(newestFirst),shown=mine.slice(0,6);
  const index=Math.min(picked,Math.max(0,shown.length-1)),card=shown[index];
+ const reportsVisible=Boolean(card&&showReportMap);
  const confirm=mine.filter(awaitingConfirmation),unread=ws.notifications.filter(n=>!n.read_at).length;
  const when=(at:number)=>{const day=dayWord(at,now);return day==='Today'?clock(at):`${day} ${clock(at)}`;};
  const pins:HeroPin[]=shown.map(t=>({id:t.id,buildingId:buildingOf(t,ws),tag:`${when(t.created_at)} ${thing(t)}`,label:`Show your ${when(t.created_at)} report, ${t.title}`}));
  const step=(by:number)=>setPicked((index+by+shown.length)%shown.length);
  const openMine=mine.filter(isOpen).length;
- const lead=mine.length?`Your ${mine.length===1?'report is':`${numberWord(mine.length).toLowerCase()} reports are`} pinned on the campus map${openMine?`, ${numberWord(openMine).toLowerCase()} still open`:''}. Tap a pin to see where ${mine.length===1?'it is':'each one is'} at.`:'Nothing reported yet. Spotted something broken on campus? Report it in a minute, with a photo.';
+ const lead=mine.length?`You’ve made ${numberWord(mine.length).toLowerCase()} ${mine.length===1?'report':'reports'}${openMine?`, with ${numberWord(openMine).toLowerCase()} still open`:''}. Select Report pins to see their locations.`:'Nothing reported yet. Spotted something broken on campus? Report it in a minute, with a photo.';
 
  const tiles:Tile[]=[
   {key:'report',title:'Report an issue',text:'Stand there, snap a photo, send. It takes a minute.',icon:Camera,go:onReport,dark:true},
@@ -54,11 +56,19 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
       <button type="button" className="home-button is-primary" onClick={onReport}><Camera size={18} aria-hidden="true"/>Report an issue</button>
       <button type="button" className="home-button" onClick={()=>onNavigate('map')}><MapIcon size={18} aria-hidden="true"/>Open the full map</button>
      </div>
-     {mine.length>0&&<ul className="home-legend"><li><i className="is-pin" aria-hidden="true"/>The report you’re looking at</li><li><i className="is-other" aria-hidden="true"/>Your other reports</li></ul>}
+     {reportsVisible&&<ul className="home-legend"><li><i className="is-pin" aria-hidden="true"/>The report you’re looking at</li><li><i className="is-other" aria-hidden="true"/>Your other reports</li></ul>}
     </div>
-    <div className="home-hero-map">
-     <HeroMap sites={ws.sites} buildings={ws.buildings} pins={pins} selected={index} onSelect={setPicked} label="Campus map of your reports">
-      {card?<div className="home-card" aria-live="polite">
+    <div className="home-hero-map student-hero-map">
+     <div className="student-map-heading">
+      <h2 id="student-campus-title">Explore BMSIT</h2>
+      {card&&<div className="home-tabs student-map-views" role="group" aria-label="Home map view">
+       <button type="button" aria-pressed={!reportsVisible} onClick={()=>setShowReportMap(false)}>3D campus</button>
+       <button type="button" aria-pressed={reportsVisible} onClick={()=>setShowReportMap(true)}>Report pins</button>
+      </div>}
+     </div>
+     <div hidden={reportsVisible}><CampusModel labelledBy="student-campus-title"/></div>
+     {card&&reportsVisible&&<HeroMap sites={ws.sites} buildings={ws.buildings} pins={pins} selected={index} onSelect={setPicked} label="Campus map of your reports">
+      <div className="home-card" aria-live="polite">
        <div className="home-card-top"><span className="home-card-kind"><i style={{background:`var(--color-category-${categorySlot(card.category)})`}} aria-hidden="true"/>{card.category}</span><span className="mono">{dayWord(card.created_at,now)}</span></div>
        <p className="home-card-time mono">{clock(card.created_at)}</p>
        <p className="home-card-issue">{card.title}</p>
@@ -74,12 +84,8 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
         <span className={'pill '+statusColor(card)}>{plainStatus(card)}</span>
         <button type="button" className="home-card-step" aria-label="Next report" onClick={()=>step(1)} disabled={shown.length<2}><ChevronRight size={18}/></button>
        </div>
-      </div>:<div className="home-card is-quiet">
-       <p className="home-card-issue">Your reports will show up here.</p>
-       <p className="home-card-place">Each one gets a pin on its building and a line that fills in as it’s checked and fixed.</p>
-       <div className="home-card-action"><button type="button" className="home-card-go is-amber" onClick={onReport}>Report an issue</button></div>
-      </div>}
-     </HeroMap>
+      </div>
+     </HeroMap>}
     </div>
    </div>
   </section>
@@ -93,8 +99,6 @@ export default function StudentHome({org,ws,user,onOpen,onReport,onNavigate}:Pro
     <span className="home-tile-text">{tile.text}</span>
    </button>)}</div>
   </section>
-
-  <div className="home-section"><CampusModel/></div>
 
   <section className="home-section home-panels" aria-label="At a glance">
    <section className="home-panel" aria-labelledby="panel-mine">

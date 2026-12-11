@@ -76,6 +76,15 @@ html[data-cc-scrolled] .app-head-in { max-width: min(1256px, calc(100% - 24px));
 .home-hero-in { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 40px; max-width: 1280px; margin: 0 auto; padding: 52px 32px 72px; }
 .home-hero-copy { flex: 1 1 360px; max-width: 480px; }
 .home-hero-map { position: relative; flex: 1 1 560px; min-width: 0; }
+.home-student .home-hero-in { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(24px, 4vw, 56px); }
+.student-map-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.student-map-heading h2 { margin: 0; font-size: 17px; font-weight: 650; color: var(--color-ink); }
+.student-map-views.home-tabs { border-radius: var(--radius-pill); }
+.student-map-views.home-tabs button { border-radius: inherit; }
+@media (max-width: 880px) {
+  .home-student .home-hero-in { grid-template-columns: minmax(0, 1fr); }
+  .student-hero-map { width: 100%; max-width: 680px; margin-inline: auto; }
+}
 .home-eyebrow { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--color-ink-3); }
 .home-title { margin: 14px 0 0; font-size: clamp(44px, 5.2vw, 68px); font-weight: 500; line-height: 1; letter-spacing: -0.045em; }
 .home-title.is-big { font-family: "Red Hat Display", var(--font-display); font-size: clamp(48px, 6vw, 80px); font-weight: 900; line-height: .95; letter-spacing: -0.03em; }

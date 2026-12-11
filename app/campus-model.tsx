@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useRef, useState, type PointerEvent} from 'react';
+import {useEffect, useId, useRef, useState, type PointerEvent} from 'react';
 import {Box, ChevronLeft, ChevronRight, RotateCcw} from 'lucide-react';
 import {landscape, mainRoad, roads} from '@/lib/bmsit-landmarks';
 import {mapOutline, type MapPoint} from '@/lib/footprints';
@@ -87,7 +87,8 @@ function solarRows(ring:readonly Point[]) {
 
 const hostelPanels=new Map(blocks.filter(b=>b.id.startsWith('hostel-')).map(b=>[b.id,solarRows(b.rings[0])]));
 
-export default function CampusModel(){
+export default function CampusModel({labelledBy}: {labelledBy?: string}){
+ const headingId=useId();
  const [interactive,setInteractive]=useState(false);
  const [angle,setAngle]=useState(HOME_ANGLE);
  const [top,setTop]=useState(false);
@@ -135,8 +136,8 @@ export default function CampusModel(){
   <button type="button" aria-pressed={top} onClick={()=>{setTop(value=>!value);setAngle(top?HOME_ANGLE:0);}}>{top?'3D view':'Top view'}</button>
   <button type="button" aria-label="Reset campus view" onClick={()=>{setTop(false);setAngle(HOME_ANGLE);setSelected('');}}><RotateCcw size={16}/></button>
  </div>:<button className="campus-model-start" type="button" onClick={()=>setInteractive(true)}><Box size={17} aria-hidden="true"/> Explore in 3D</button>;
- return <figure className="campus-model" aria-labelledby="campus-model-title">
-  <div className="campus-model-heading"><h2 id="campus-model-title">Explore BMSIT</h2><span>Avalahalli, Bengaluru</span></div>
+ return <figure className="campus-model" aria-labelledby={labelledBy??headingId}>
+  {!labelledBy&&<div className="campus-model-heading"><h2 id={headingId}>Explore BMSIT</h2><span>Avalahalli, Bengaluru</span></div>}
   <div className={'campus-model-scene'+(interactive&&!top?' can-rotate':'')}>
    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Campus model showing BSN Block, Lab Block, Academic Block and the sports ground"
     onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerEnd} onPointerCancel={pointerEnd} onPointerLeave={pointerEnd}>
